@@ -1,0 +1,651 @@
+
+> # =====================================================================
+> # M13A: Hypothesis Testing -- applied to OUR IER sample data
+> # Data: act .... [TRUNCATED] 
+
+> dir.create("m13a_ier_plots", showWarnings = FALSE)
+
+> show <- function(p, name) {
++   print(p)
++   ggplot2::ggsave(file.path("m13a_ier_plots", paste0(name, ".png")), p,
++                   width = 8, he .... [TRUNCATED] 
+
+> status("Loading packages and IER data")
+
+####################################################
+#### STATUS: WORKING -- Loading packages and IER data 
+####################################################
+
+
+> library(tidyverse)
+
+> library(moderndive)
+
+> library(infer)
+
+> library(here)
+
+> set.seed(76)
+
+> # The population: one row per individual send (same build as M11A/M12A IER)
+> sends_ier <- read_csv(here("activity_data", "ier_deidentified.csv.gz") .... [TRUNCATED] 
+[1mindexed[0m [32m0B[0m in [36m 0s[0m, [32m0B/s[0m[1mindexed[0m [32m51.38MB[0m in [36m 0s[0m, [32m256.64MB/s[0m[1mindexed[0m [32m51.51MB[0m in [36m 0s[0m, [32m256.68MB/s[0m[1mindexed[0m [32m51.64MB[0m in [36m 0s[0m, [32m256.72MB/s[0m[1mindexed[0m [32m51.77MB[0m in [36m 0s[0m, [32m256.77MB/s[0m[1mindexed[0m [32m51.90MB[0m in [36m 0s[0m, [32m256.80MB/s[0m[1mindexed[0m [32m52.04MB[0m in [36m 0s[0m, [32m256.83MB/s[0m[1mindexed[0m [32m52.17MB[0m in [36m 0s[0m, [32m256.86MB/s[0m[1mindexed[0m [32m52.30MB[0m in [36m 0s[0m, [32m256.91MB/s[0m[1mindexed[0m [32m52.43MB[0m in [36m 0s[0m, [32m256.94MB/s[0m[1mindexed[0m [32m52.56MB[0m in [36m 0s[0m, [32m256.99MB/s[0m[1mindexed[0m [32m52.69MB[0m in [36m 0s[0m, [32m257.00MB/s[0m[1mindexed[0m [32m52.82MB[0m in [36m 0s[0m, [32m257.04MB/s[0m[1mindexed[0m [32m52.95MB[0m in [36m 0s[0m, [32m257.08MB/s[0m[1mindexed[0m [32m53.08MB[0m in [36m 0s[0m, [32m257.14MB/s[0m[1mindexed[0m [32m53.21MB[0m in [36m 0s[0m, [32m257.19MB/s[0m[1mindexed[0m [32m53.35MB[0m in [36m 0s[0m, [32m257.24MB/s[0m[1mindexed[0m [32m53.48MB[0m in [36m 0s[0m, [32m257.13MB/s[0m[1mindexed[0m [32m53.61MB[0m in [36m 0s[0m, [32m256.91MB/s[0m[1mindexed[0m [32m53.74MB[0m in [36m 0s[0m, [32m256.91MB/s[0m[1mindexed[0m [32m53.87MB[0m in [36m 0s[0m, [32m256.82MB/s[0m[1mindexed[0m [32m54.00MB[0m in [36m 0s[0m, [32m256.81MB/s[0m[1mindexed[0m [32m54.13MB[0m in [36m 0s[0m, [32m256.82MB/s[0m[1mindexed[0m [32m54.26MB[0m in [36m 0s[0m, [32m256.83MB/s[0m[1mindexed[0m [32m54.39MB[0m in [36m 0s[0m, [32m256.88MB/s[0m[1mindexed[0m [32m54.53MB[0m in [36m 0s[0m, [32m256.93MB/s[0m[1mindexed[0m [32m54.66MB[0m in [36m 0s[0m, [32m256.96MB/s[0m[1mindexed[0m [32m54.79MB[0m in [36m 0s[0m, [32m256.99MB/s[0m[1mindexed[0m [32m54.92MB[0m in [36m 0s[0m, [32m257.03MB/s[0m[1mindexed[0m [32m55.05MB[0m in [36m 0s[0m, [32m257.04MB/s[0m[1mindexed[0m [32m55.18MB[0m in [36m 0s[0m, [32m257.09MB/s[0m[1mindexed[0m [32m55.31MB[0m in [36m 0s[0m, [32m257.15MB/s[0m[1mindexed[0m [32m55.44MB[0m in [36m 0s[0m, [32m257.22MB/s[0m[1mindexed[0m [32m55.57MB[0m in [36m 0s[0m, [32m257.29MB/s[0m[1mindexed[0m [32m55.71MB[0m in [36m 0s[0m, [32m257.32MB/s[0m[1mindexed[0m [32m55.84MB[0m in [36m 0s[0m, [32m257.33MB/s[0m[1mindexed[0m [32m55.97MB[0m in [36m 0s[0m, [32m257.37MB/s[0m[1mindexed[0m [32m56.10MB[0m in [36m 0s[0m, [32m257.35MB/s[0m[1mindexed[0m [32m56.23MB[0m in [36m 0s[0m, [32m257.39MB/s[0m[1mindexed[0m [32m56.36MB[0m in [36m 0s[0m, [32m257.44MB/s[0m[1mindexed[0m [32m56.49MB[0m in [36m 0s[0m, [32m257.50MB/s[0m[1mindexed[0m [32m56.62MB[0m in [36m 0s[0m, [32m257.56MB/s[0m[1mindexed[0m [32m56.75MB[0m in [36m 0s[0m, [32m257.62MB/s[0m[1mindexed[0m [32m56.88MB[0m in [36m 0s[0m, [32m257.66MB/s[0m[1mindexed[0m [32m57.02MB[0m in [36m 0s[0m, [32m257.72MB/s[0m[1mindexed[0m [32m57.15MB[0m in [36m 0s[0m, [32m257.74MB/s[0m[1mindexed[0m [32m57.28MB[0m in [36m 0s[0m, [32m257.81MB/s[0m[1mindexed[0m [32m57.41MB[0m in [36m 0s[0m, [32m257.88MB/s[0m[1mindexed[0m [32m57.54MB[0m in [36m 0s[0m, [32m257.96MB/s[0m[1mindexed[0m [32m57.67MB[0m in [36m 0s[0m, [32m258.02MB/s[0m[1mindexed[0m [32m57.80MB[0m in [36m 0s[0m, [32m258.07MB/s[0m[1mindexed[0m [32m57.93MB[0m in [36m 0s[0m, [32m258.06MB/s[0m[1mindexed[0m [32m58.06MB[0m in [36m 0s[0m, [32m258.02MB/s[0m[1mindexed[0m [32m58.20MB[0m in [36m 0s[0m, [32m257.79MB/s[0m[1mindexed[0m [32m58.33MB[0m in [36m 0s[0m, [32m257.77MB/s[0m[1mindexed[0m [32m58.46MB[0m in [36m 0s[0m, [32m257.78MB/s[0m[1mindexed[0m [32m58.59MB[0m in [36m 0s[0m, [32m257.81MB/s[0m[1mindexed[0m [32m58.72MB[0m in [36m 0s[0m, [32m257.88MB/s[0m[1mindexed[0m [32m58.85MB[0m in [36m 0s[0m, [32m257.94MB/s[0m[1mindexed[0m [32m58.98MB[0m in [36m 0s[0m, [32m257.97MB/s[0m[1mindexed[0m [32m59.11MB[0m in [36m 0s[0m, [32m258.02MB/s[0m[1mindexed[0m [32m59.24MB[0m in [36m 0s[0m, [32m258.03MB/s[0m[1mindexed[0m [32m59.38MB[0m in [36m 0s[0m, [32m258.07MB/s[0m[1mindexed[0m [32m59.51MB[0m in [36m 0s[0m, [32m258.11MB/s[0m[1mindexed[0m [32m59.64MB[0m in [36m 0s[0m, [32m258.15MB/s[0m[1mindexed[0m [32m59.77MB[0m in [36m 0s[0m, [32m258.23MB/s[0m[1mindexed[0m [32m59.90MB[0m in [36m 0s[0m, [32m258.29MB/s[0m[1mindexed[0m [32m60.03MB[0m in [36m 0s[0m, [32m258.33MB/s[0m[1mindexed[0m [32m60.16MB[0m in [36m 0s[0m, [32m258.36MB/s[0m[1mindexed[0m [32m60.29MB[0m in [36m 0s[0m, [32m258.45MB/s[0m[1mindexed[0m [32m60.42MB[0m in [36m 0s[0m, [32m258.46MB/s[0m[1mindexed[0m [32m60.55MB[0m in [36m 0s[0m, [32m258.49MB/s[0m[1mindexed[0m [32m60.69MB[0m in [36m 0s[0m, [32m258.54MB/s[0m[1mindexed[0m [32m60.82MB[0m in [36m 0s[0m, [32m258.58MB/s[0m[1mindexed[0m [32m60.95MB[0m in [36m 0s[0m, [32m258.62MB/s[0m[1mindexed[0m [32m61.08MB[0m in [36m 0s[0m, [32m258.68MB/s[0m[1mindexed[0m [32m61.21MB[0m in [36m 0s[0m, [32m258.71MB/s[0m[1mindexed[0m [32m61.34MB[0m in [36m 0s[0m, [32m258.73MB/s[0m[1mindexed[0m [32m61.47MB[0m in [36m 0s[0m, [32m258.76MB/s[0m[1mindexed[0m [32m61.60MB[0m in [36m 0s[0m, [32m258.81MB/s[0m[1mindexed[0m [32m61.73MB[0m in [36m 0s[0m, [32m258.82MB/s[0m[1mindexed[0m [32m61.87MB[0m in [36m 0s[0m, [32m258.89MB/s[0m[1mindexed[0m [32m62.00MB[0m in [36m 0s[0m, [32m258.96MB/s[0m[1mindexed[0m [32m62.13MB[0m in [36m 0s[0m, [32m259.02MB/s[0m[1mindexed[0m [32m62.26MB[0m in [36m 0s[0m, [32m259.10MB/s[0m[1mindexed[0m [32m62.39MB[0m in [36m 0s[0m, [32m259.15MB/s[0m[1mindexed[0m [32m62.52MB[0m in [36m 0s[0m, [32m259.06MB/s[0m[1mindexed[0m [32m62.65MB[0m in [36m 0s[0m, [32m259.07MB/s[0m[1mindexed[0m [32m62.78MB[0m in [36m 0s[0m, [32m259.11MB/s[0m[1mindexed[0m [32m62.91MB[0m in [36m 0s[0m, [32m259.15MB/s[0m[1mindexed[0m [32m63.05MB[0m in [36m 0s[0m, [32m258.89MB/s[0m[1mindexed[0m [32m63.18MB[0m in [36m 0s[0m, [32m258.94MB/s[0m[1mindexed[0m [32m63.31MB[0m in [36m 0s[0m, [32m258.75MB/s[0m[1mindexed[0m [32m63.31MB[0m in [36m 0s[0m, [32m258.24MB/s[0m                                                                                                                                                                 [1mindexed[0m [32m2.15GB[0m in [36m 0s[0m, [32m2.15GB/s[0m                                                                                                                                                                 
+> # =====================================================================
+> # 39.1 Tying confidence intervals to hypothesis testing
+> # 39.1.1 One-sam .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.1.1 One sample of 100 sends: is the mean send hour 13 (1 PM)? 
+####################################################
+
+
+> hour_sample_ier <- sends_ier |>
++   slice_sample(n = 100) |>
++   select(send_ID, sent_at, send_hour)
+
+> hour_sample_ier
+# A tibble: 100 × 3
+   send_ID sent_at             send_hour
+     <int> <dttm>                  <dbl>
+ 1  310401 2026-09-18 14:02:00     14.0 
+ 2  268828 2026-09-15 13:22:00     13.4 
+ 3  115530 2026-09-15 13:21:00     13.4 
+ 4  320334 2026-09-18 09:33:00      9.55
+ 5  102744 2026-09-15 12:33:00     12.6 
+ 6  345549 2026-09-18 15:34:00     15.6 
+ 7  381732 2026-09-20 09:00:00      9   
+ 8  367267 2026-09-19 16:00:00     16   
+ 9  187904 2026-09-14 14:17:00     14.3 
+10   60813 2026-09-15 13:20:00     13.3 
+# ℹ 90 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> hour_sample_ier |>
++   summarize(sample_mean = mean(send_hour),
++             sample_sd = sd(send_hour))
+# A tibble: 1 × 2
+  sample_mean sample_sd
+        <dbl>     <dbl>
+1        13.3      2.86
+
+> t_hour_ier <- hour_sample_ier |>
++   summarize(x_bar = mean(send_hour),
++             s = sd(send_hour),
++             n = length(send_hour),
++      .... [TRUNCATED] 
+
+> t_hour_ier
+# A tibble: 1 × 4
+  x_bar     s     n     t
+  <dbl> <dbl> <int> <dbl>
+1  13.3  2.86   100  1.04
+
+> # Two-sided p-value from the t distribution
+> p_hour_t_ier <- 2 * pt(q = -abs(t_hour_ier$t), df = 100 - 1)
+
+> p_hour_t_ier
+[1] 0.2997219
+
+> status("39.1.1 Simulation-based one-sample test (null-shifted bootstrap)")
+
+####################################################
+#### STATUS: WORKING -- 39.1.1 Simulation-based one-sample test (null-shifted bootstrap) 
+####################################################
+
+
+> null_dist_hour_ier <- hour_sample_ier |>
++   specify(response = send_hour) |>
++   hypothesize(null = "point", mu = 13) |>
++   generate(reps = 1000,  .... [TRUNCATED] 
+
+> x_bar_hour_ier <- hour_sample_ier |>
++   summarize(sample_mean = mean(send_hour)) |>
++   select(sample_mean)
+
+> p_hour_sim_ier <- null_dist_hour_ier |>
++   get_p_value(obs_stat = x_bar_hour_ier, direction = "two-sided")
+
+> p_hour_sim_ier
+# A tibble: 1 × 1
+  p_value
+    <dbl>
+1   0.268
+
+> show(
++   visualize(null_dist_hour_ier) +
++     shade_p_value(obs_stat = x_bar_hour_ier, direction = "two-sided") +
++     labs(x = "Mean send hour i ..." ... [TRUNCATED] 
+
+> # =====================================================================
+> # 39.1.2 Hypothesis tests and confidence intervals
+> # =================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.1.2 The matching 95% confidence intervals 
+####################################################
+
+
+> hour_sample_ier |>
++   summarize(lower_bound = mean(send_hour) - 1.98 * sd(send_hour) / sqrt(length(send_hour)),
++             upper_bound = mean(se .... [TRUNCATED] 
+# A tibble: 1 × 3
+  lower_bound upper_bound includes_13
+        <dbl>       <dbl> <lgl>      
+1        12.7        13.9 TRUE       
+
+> boot_hour_ier <- hour_sample_ier |>
++   specify(response = send_hour) |>
++   generate(reps = 1000, type = "bootstrap") |>
++   calculate(stat = "mean ..." ... [TRUNCATED] 
+
+> ci_hour_ier <- boot_hour_ier |>
++   get_confidence_interval(level = 0.95, type = "percentile")
+
+> ci_hour_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1     12.7     13.9
+
+> # =====================================================================
+> # 39.2 Our "music popularity" activity: clicks by audience
+> # 39.2.1 Do U .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.2.1 1,000 UK and 1,000 external sends: who clicks? 
+####################################################
+
+
+> click_study_ier <- bind_rows(
++   sends_ier |> filter(audience == "UK")       |> slice_sample(n = 1000),
++   sends_ier |> filter(audience == "Extern ..." ... [TRUNCATED] 
+
+> click_study_ier |>
++   group_by(audience, click_or_not) |>
++   slice_sample(n = 3)
+# A tibble: 12 × 5
+# Groups:   audience, click_or_not [4]
+   send_ID audience recipient_domain          email_name                                            click_or_not
+     <int> <chr>    <chr>                     <chr>                                                 <fct>       
+ 1  158898 External gmail.com                 202627 EM Early Action App Push 1                     no click    
+ 2   36635 External icloud.com                202627 EM Early Action App Push 1                     no click    
+ 3  201933 External gmail.com                 202627 EM Early Action App Push 1                     no click    
+ 4   45955 External regis.org                 202627 EM Early Action App Push 2- BBN                clicked     
+ 5    5997 External jcschools.org             202627 EM Early Action App Push 2- BBN                clicked     
+ 6  352323 External students.clover.k12.sc.us 202526 EM Happy Birthday                              clicked     
+ 7   85967 UK       uky.edu                   SECOND 9.14.26 WR                                     no click    
+ 8  266075 UK       uky.edu                   Faculty Focus - 09-16-26                              no click    
+ 9  178410 UK       uky.edu                   THIRD 9.14.26 WR                                      no click    
+10  335538 UK       uky.edu                   260918 Graduate - UK GradResearchLive 3MT Competition clicked     
+11  130549 UK       uky.edu                   260914_Sept 15 Insider                                clicked     
+12  308831 UK       uky.edu                   202627 OSFAS Revised Fan - New Student                clicked     
+
+> show(
++   ggplot(click_study_ier, aes(x = audience, fill = click_or_not)) +
++     geom_bar() +
++     labs(x = "Recipient audience", fill = NULL),
++  .... [TRUNCATED] 
+
+> click_study_ier |>
++   group_by(audience, click_or_not) |>
++   tally()
+# A tibble: 4 × 3
+# Groups:   audience [2]
+  audience click_or_not     n
+  <chr>    <fct>        <int>
+1 External no click       990
+2 External clicked         10
+3 UK       no click       976
+4 UK       clicked         24
+
+> # =====================================================================
+> # 39.2.2 Shuffling once (52 sends, like the book's 52 songs)
+> # ========= .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.2.2 One shuffle of the click labels 
+####################################################
+
+
+> click_52_original_ier <- bind_rows(
++   click_study_ier |> filter(audience == "UK")       |> slice_sample(n = 26),
++   click_study_ier |> filter(aud .... [TRUNCATED] 
+
+> click_52_shuffled_ier <- click_52_original_ier |>
++   mutate(click_or_not = sample(click_or_not))
+
+> click_52_original_ier |> select(audience, click_or_not) |> head(10)
+# A tibble: 10 × 2
+   audience click_or_not
+   <chr>    <fct>       
+ 1 UK       no click    
+ 2 UK       no click    
+ 3 UK       no click    
+ 4 UK       no click    
+ 5 UK       no click    
+ 6 UK       no click    
+ 7 UK       no click    
+ 8 UK       no click    
+ 9 UK       no click    
+10 UK       no click    
+
+> click_52_shuffled_ier |> select(audience, click_or_not) |> head(10)
+# A tibble: 10 × 2
+   audience click_or_not
+   <chr>    <fct>       
+ 1 UK       no click    
+ 2 UK       no click    
+ 3 UK       no click    
+ 4 UK       no click    
+ 5 UK       no click    
+ 6 UK       no click    
+ 7 UK       no click    
+ 8 UK       no click    
+ 9 UK       no click    
+10 UK       no click    
+
+> show(
++   ggplot(click_52_shuffled_ier, aes(x = audience, fill = click_or_not)) +
++     geom_bar() +
++     labs(x = "Recipient audience", fill = NUL .... [TRUNCATED] 
+
+> click_52_original_ier |> group_by(audience, click_or_not) |> tally()
+# A tibble: 2 × 3
+# Groups:   audience [2]
+  audience click_or_not     n
+  <chr>    <fct>        <int>
+1 External no click        26
+2 UK       no click        26
+
+> click_52_shuffled_ier |> group_by(audience, click_or_not) |> tally()
+# A tibble: 2 × 3
+# Groups:   audience [2]
+  audience click_or_not     n
+  <chr>    <fct>        <int>
+1 External no click        26
+2 UK       no click        26
+
+> # =====================================================================
+> # 39.4.1 infer workflow
+> # H0: p_UK - p_External = 0   vs.   HA: p_UK - p .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.4.1 infer: specify, hypothesize, generate, calculate 
+####################################################
+
+
+> click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked")
+Response: click_or_not (factor)
+Explanatory: audience (factor)
+# A tibble: 2,000 × 2
+   click_or_not audience
+   <fct>        <fct>   
+ 1 no click     UK      
+ 2 no click     UK      
+ 3 no click     UK      
+ 4 no click     UK      
+ 5 no click     UK      
+ 6 no click     UK      
+ 7 no click     UK      
+ 8 no click     UK      
+ 9 no click     UK      
+10 no click     UK      
+# ℹ 1,990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked") |>
++   hypothesize(null = "independence")
+Response: click_or_not (factor)
+Explanatory: audience (factor)
+Null Hypothesis: independence
+# A tibble: 2,000 × 2
+   click_or_not audience
+   <fct>        <fct>   
+ 1 no click     UK      
+ 2 no click     UK      
+ 3 no click     UK      
+ 4 no click     UK      
+ 5 no click     UK      
+ 6 no click     UK      
+ 7 no click     UK      
+ 8 no click     UK      
+ 9 no click     UK      
+10 no click     UK      
+# ℹ 1,990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> click_generate_ier <- click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked") |>
++   hypothesize(null = "independence ..." ... [TRUNCATED] 
+
+> nrow(click_generate_ier)
+[1] 2000000
+
+> null_distribution_click_ier <- click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked") |>
++   hypothesize(null = "ind ..." ... [TRUNCATED] 
+
+> null_distribution_click_ier
+Response: click_or_not (factor)
+Explanatory: audience (factor)
+Null Hypothesis: independence
+# A tibble: 1,000 × 2
+   replicate     stat
+       <int>    <dbl>
+ 1         1  0      
+ 2         2  0      
+ 3         3  0.006  
+ 4         4 -0.01   
+ 5         5  0.00200
+ 6         6  0.008  
+ 7         7 -0.006  
+ 8         8  0      
+ 9         9 -0.004  
+10        10  0.004  
+# ℹ 990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> obs_diff_click_ier <- click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked") |>
++   calculate(stat = "diff in props" .... [TRUNCATED] 
+
+> obs_diff_click_ier
+Response: click_or_not (factor)
+Explanatory: audience (factor)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1 0.014
+
+> click_study_ier |>
++   observe(formula = click_or_not ~ audience,
++           success = "clicked",
++           stat = "diff in props",
++           o .... [TRUNCATED] 
+Response: click_or_not (factor)
+Explanatory: audience (factor)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1 0.014
+
+> status("39.4.1 Visualize and get the p-value")
+
+####################################################
+#### STATUS: WORKING -- 39.4.1 Visualize and get the p-value 
+####################################################
+
+
+> show(
++   visualize(null_distribution_click_ier, bins = 25) +
++     shade_p_value(obs_stat = obs_diff_click_ier, direction = "right") +
++     labs(x .... [TRUNCATED] 
+
+> p_click_ier <- null_distribution_click_ier |>
++   get_p_value(obs_stat = obs_diff_click_ier, direction = "right")
+
+> p_click_ier
+# A tibble: 1 × 1
+  p_value
+    <dbl>
+1   0.011
+
+> # =====================================================================
+> # 39.4.2 Comparison with confidence intervals (90%, to match alpha = 0.1)
+ .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.4.2 The same question as a 90% confidence interval 
+####################################################
+
+
+> bootstrap_distribution_click_ier <- click_study_ier |>
++   specify(formula = click_or_not ~ audience, success = "clicked") |>
++   generate(reps = 10 .... [TRUNCATED] 
+
+> percentile_ci_click_ier <- bootstrap_distribution_click_ier |>
++   get_confidence_interval(level = 0.90, type = "percentile")
+
+> percentile_ci_click_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1  0.00440   0.0241
+
+> show(
++   visualize(bootstrap_distribution_click_ier) +
++     shade_confidence_interval(endpoints = percentile_ci_click_ier) +
++     geom_vline(xint .... [TRUNCATED] 
+
+> # =====================================================================
+> # 39.6 Our "movies" case study: send hour by audience
+> # H0: mu_UK - mu_E .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.6.1 68 sends: do UK-recipient sends go out at a different hour? 
+####################################################
+
+
+> hour_study_ier <- bind_rows(
++   sends_ier |> filter(audience == "External") |> slice_sample(n = 32),
++   sends_ier |> filter(audience == "UK")      .... [TRUNCATED] 
+
+> hour_study_ier
+# A tibble: 68 × 4
+   send_ID email_name                             audience send_hour
+     <int> <chr>                                  <chr>        <dbl>
+ 1   68430 202627 EM Early Action App Push 2- BBN External      13.3
+ 2   51336 202627 EM Early Action App Push 1      External      13.4
+ 3  232226 202627 EM Early Action App Push 2- BBN External       0  
+ 4  333033 202526 EM Happy Birthday               External      16.0
+ 5  208847 202627 EM Early Action App Push 1      External      13.4
+ 6   98751 202627 EM Early Action App Push 1      External      13.3
+ 7  115214 202627 EM Early Action App Push 1      External      13.3
+ 8   93925 202627 EM Early Action App Push 1      External      13.4
+ 9   97117 202627 EM Early Action App Push 1      External      13.4
+10  136428 202627 EM Early Action App Push 1      External      13.4
+# ℹ 58 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> show(
++   ggplot(data = hour_study_ier, aes(x = audience, y = send_hour)) +
++     geom_boxplot() +
++     labs(x = "Recipient audience", y = "Send ho ..." ... [TRUNCATED] 
+
+> hour_study_ier |>
++   group_by(audience) |>
++   summarize(n = n(), mean_hour = mean(send_hour), std_dev = sd(send_hour))
+# A tibble: 2 × 4
+  audience     n mean_hour std_dev
+  <chr>    <int>     <dbl>   <dbl>
+1 External    32      12.5    4.04
+2 UK          36      13.0    3.32
+
+> status("39.6.3 Permutation test for the difference in mean send hour")
+
+####################################################
+#### STATUS: WORKING -- 39.6.3 Permutation test for the difference in mean send hour 
+####################################################
+
+
+> hour_study_ier |>
++   specify(formula = send_hour ~ audience)
+Response: send_hour (numeric)
+Explanatory: audience (factor)
+# A tibble: 68 × 2
+   send_hour audience
+       <dbl> <fct>   
+ 1      13.3 External
+ 2      13.4 External
+ 3       0   External
+ 4      16.0 External
+ 5      13.4 External
+ 6      13.3 External
+ 7      13.3 External
+ 8      13.4 External
+ 9      13.4 External
+10      13.4 External
+# ℹ 58 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> hour_study_ier |>
++   specify(formula = send_hour ~ audience) |>
++   hypothesize(null = "independence")
+Response: send_hour (numeric)
+Explanatory: audience (factor)
+Null Hypothesis: independence
+# A tibble: 68 × 2
+   send_hour audience
+       <dbl> <fct>   
+ 1      13.3 External
+ 2      13.4 External
+ 3       0   External
+ 4      16.0 External
+ 5      13.4 External
+ 6      13.3 External
+ 7      13.3 External
+ 8      13.4 External
+ 9      13.4 External
+10      13.4 External
+# ℹ 58 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> null_distribution_hour_ier <- hour_study_ier |>
++   specify(formula = send_hour ~ audience) |>
++   hypothesize(null = "independence") |>
++   generat .... [TRUNCATED] 
+
+> null_distribution_hour_ier
+Response: send_hour (numeric)
+Explanatory: audience (factor)
+Null Hypothesis: independence
+# A tibble: 1,000 × 2
+   replicate    stat
+       <int>   <dbl>
+ 1         1 -1.26  
+ 2         2  1.14  
+ 3         3 -0.173 
+ 4         4 -0.429 
+ 5         5  0.629 
+ 6         6 -0.715 
+ 7         7  0.0737
+ 8         8  0.181 
+ 9         9 -1.00  
+10        10  0.405 
+# ℹ 990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> obs_diff_hour_ier <- hour_study_ier |>
++   specify(formula = send_hour ~ audience) |>
++   calculate(stat = "diff in means", order = c("UK", "Externa ..." ... [TRUNCATED] 
+
+> obs_diff_hour_ier
+Response: send_hour (numeric)
+Explanatory: audience (factor)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1 0.477
+
+> show(
++   visualize(null_distribution_hour_ier, bins = 10) +
++     shade_p_value(obs_stat = obs_diff_hour_ier, direction = "both") +
++     labs(x =  .... [TRUNCATED] 
+
+> p_hour_diff_ier <- null_distribution_hour_ier |>
++   get_p_value(obs_stat = obs_diff_hour_ier, direction = "both")
+
+> p_hour_diff_ier
+# A tibble: 1 × 1
+  p_value
+    <dbl>
+1   0.578
+
+> # =====================================================================
+> # 39.7.1 Theory-based approach: Welch two-sample t-test
+> # ============== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.7.1 Theory-based Welch t-test 
+####################################################
+
+
+> welch_hour_ier <- hour_study_ier |>
++   t_test(formula = send_hour ~ audience,
++          order = c("UK", "External"),
++          alternative = "two ..." ... [TRUNCATED] 
+
+> welch_hour_ier
+# A tibble: 1 × 7
+  statistic  t_df p_value alternative estimate lower_ci upper_ci
+      <dbl> <dbl>   <dbl> <chr>          <dbl>    <dbl>    <dbl>
+1     0.528  60.2   0.600 two.sided      0.477    -1.33     2.29
+
+> # =====================================================================
+> # 39.7.2 When inference is not needed: we have every send
+> # ============ .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 39.7.2 Open rate by provider across all 384,024 sends 
+####################################################
+
+
+> provider_ier <- sends_ier |>
++   mutate(provider = case_when(
++     audience == "UK"                                         ~ "UK (uky.edu)",
++     .... [TRUNCATED] 
+
+> provider_ier
+# A tibble: 4 × 4
+  provider      sends open_rate click_rate
+  <chr>         <int>     <dbl>      <dbl>
+1 Apple iCloud  30237    0.615     0.00516
+2 Gmail        121155    0.0251    0.00532
+3 Other         71622    0.153     0.0304 
+4 UK (uky.edu) 161010    0.306     0.0198 
+
+> show(
++   ggplot(provider_ier, aes(x = reorder(provider, open_rate), y = open_rate)) +
++     geom_col() +
++     coord_flip() +
++     labs(x = NULL,  .... [TRUNCATED] 
+
+> # =====================================================================
+> # Checking each decision against the truth (we have the population)
+> # == .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- Were our decisions right? Type I / Type II check 
+####################################################
+
+
+> true_mu_hour_ier <- mean(sends_ier$send_hour)
+
+> true_click_diff_ier <- mean(sends_ier$clicked[sends_ier$audience == "UK"] == 1) -
++   mean(sends_ier$clicked[sends_ier$audience == "External"] == 1)
+
+> true_hour_diff_ier <- mean(sends_ier$send_hour[sends_ier$audience == "UK"]) -
++   mean(sends_ier$send_hour[sends_ier$audience == "External"])
+
+> decisions_ier <- tibble(
++   test       = c("Mean send hour = 13?",
++                  "UK clicks more than External?",
++                  "UK vs. E ..." ... [TRUNCATED] 
+
+> decisions_ier
+# A tibble: 3 × 7
+  test                              alpha p_value true_value h0_true decision          outcome                                 
+  <chr>                             <dbl>   <dbl>      <dbl> <lgl>   <chr>             <chr>                                   
+1 Mean send hour = 13?              0.05    0.268   13.2     FALSE   Fail to reject H0 Type II error (missed a real difference)
+2 UK clicks more than External?     0.1     0.011    0.00640 FALSE   Reject H0         Correct decision                        
+3 UK vs. External send hour differ? 0.001   0.578    0.255   FALSE   Fail to reject H0 Type II error (missed a real difference)
+
+> status(paste("M13A steps ran on the IER data.", length(list.files("m13a_ier_plots")),
++              "plots saved in m13a_ier_plots/."), state = "CO ..." ... [TRUNCATED] 
+
+####################################################
+#### STATUS: COMPLETE -- M13A steps ran on the IER data. 8 plots saved in m13a_ier_plots/. 
+####################################################
+
