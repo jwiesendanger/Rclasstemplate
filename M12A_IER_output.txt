@@ -1,0 +1,674 @@
+
+> # =====================================================================
+> # M12A: Confidence Intervals -- applied to OUR IER sample data
+> # Data: a .... [TRUNCATED] 
+
+> dir.create("m12a_ier_plots", showWarnings = FALSE)
+
+> show <- function(p, name) {
++   print(p)
++   ggplot2::ggsave(file.path("m12a_ier_plots", paste0(name, ".png")), p,
++                   width = 8, he .... [TRUNCATED] 
+
+> status("Loading packages and IER data")
+
+####################################################
+#### STATUS: WORKING -- Loading packages and IER data 
+####################################################
+
+
+> library(tidyverse)
+
+> library(moderndive)
+
+> library(infer)
+
+> library(here)
+
+> set.seed(76)
+
+> # The population: one row per individual send (same build as M11A IER)
+> sends_ier <- read_csv(here("activity_data", "ier_deidentified.csv.gz"),
++   .... [TRUNCATED] 
+[1mindexed[0m [32m0B[0m in [36m 0s[0m, [32m0B/s[0m[1mindexed[0m [32m48.37MB[0m in [36m 0s[0m, [32m241.30MB/s[0m[1mindexed[0m [32m48.50MB[0m in [36m 0s[0m, [32m241.28MB/s[0m[1mindexed[0m [32m48.63MB[0m in [36m 0s[0m, [32m241.35MB/s[0m[1mindexed[0m [32m48.76MB[0m in [36m 0s[0m, [32m241.43MB/s[0m[1mindexed[0m [32m48.89MB[0m in [36m 0s[0m, [32m241.52MB/s[0m[1mindexed[0m [32m49.02MB[0m in [36m 0s[0m, [32m241.60MB/s[0m[1mindexed[0m [32m49.15MB[0m in [36m 0s[0m, [32m241.66MB/s[0m[1mindexed[0m [32m49.28MB[0m in [36m 0s[0m, [32m241.72MB/s[0m[1mindexed[0m [32m49.41MB[0m in [36m 0s[0m, [32m241.79MB/s[0m[1mindexed[0m [32m49.54MB[0m in [36m 0s[0m, [32m241.88MB/s[0m[1mindexed[0m [32m49.68MB[0m in [36m 0s[0m, [32m241.98MB/s[0m[1mindexed[0m [32m49.81MB[0m in [36m 0s[0m, [32m242.07MB/s[0m[1mindexed[0m [32m49.94MB[0m in [36m 0s[0m, [32m242.15MB/s[0m[1mindexed[0m [32m50.07MB[0m in [36m 0s[0m, [32m242.14MB/s[0m[1mindexed[0m [32m50.20MB[0m in [36m 0s[0m, [32m242.21MB/s[0m[1mindexed[0m [32m50.33MB[0m in [36m 0s[0m, [32m242.28MB/s[0m[1mindexed[0m [32m50.46MB[0m in [36m 0s[0m, [32m242.35MB/s[0m[1mindexed[0m [32m50.59MB[0m in [36m 0s[0m, [32m242.43MB/s[0m[1mindexed[0m [32m50.72MB[0m in [36m 0s[0m, [32m242.47MB/s[0m[1mindexed[0m [32m50.86MB[0m in [36m 0s[0m, [32m242.57MB/s[0m[1mindexed[0m [32m50.99MB[0m in [36m 0s[0m, [32m242.63MB/s[0m[1mindexed[0m [32m51.12MB[0m in [36m 0s[0m, [32m242.69MB/s[0m[1mindexed[0m [32m51.25MB[0m in [36m 0s[0m, [32m242.71MB/s[0m[1mindexed[0m [32m51.38MB[0m in [36m 0s[0m, [32m242.64MB/s[0m[1mindexed[0m [32m51.51MB[0m in [36m 0s[0m, [32m242.68MB/s[0m[1mindexed[0m [32m51.64MB[0m in [36m 0s[0m, [32m242.36MB/s[0m[1mindexed[0m [32m51.77MB[0m in [36m 0s[0m, [32m242.21MB/s[0m[1mindexed[0m [32m51.90MB[0m in [36m 0s[0m, [32m242.24MB/s[0m[1mindexed[0m [32m52.04MB[0m in [36m 0s[0m, [32m242.32MB/s[0m[1mindexed[0m [32m52.17MB[0m in [36m 0s[0m, [32m242.38MB/s[0m[1mindexed[0m [32m52.30MB[0m in [36m 0s[0m, [32m242.41MB/s[0m[1mindexed[0m [32m52.43MB[0m in [36m 0s[0m, [32m242.46MB/s[0m[1mindexed[0m [32m52.56MB[0m in [36m 0s[0m, [32m242.51MB/s[0m[1mindexed[0m [32m52.69MB[0m in [36m 0s[0m, [32m242.57MB/s[0m[1mindexed[0m [32m52.82MB[0m in [36m 0s[0m, [32m242.66MB/s[0m[1mindexed[0m [32m52.95MB[0m in [36m 0s[0m, [32m242.73MB/s[0m[1mindexed[0m [32m53.08MB[0m in [36m 0s[0m, [32m242.81MB/s[0m[1mindexed[0m [32m53.21MB[0m in [36m 0s[0m, [32m242.88MB/s[0m[1mindexed[0m [32m53.35MB[0m in [36m 0s[0m, [32m242.95MB/s[0m[1mindexed[0m [32m53.48MB[0m in [36m 0s[0m, [32m243.03MB/s[0m[1mindexed[0m [32m53.61MB[0m in [36m 0s[0m, [32m243.10MB/s[0m[1mindexed[0m [32m53.74MB[0m in [36m 0s[0m, [32m243.16MB/s[0m[1mindexed[0m [32m53.87MB[0m in [36m 0s[0m, [32m243.05MB/s[0m[1mindexed[0m [32m54.00MB[0m in [36m 0s[0m, [32m243.13MB/s[0m[1mindexed[0m [32m54.13MB[0m in [36m 0s[0m, [32m243.19MB/s[0m[1mindexed[0m [32m54.26MB[0m in [36m 0s[0m, [32m243.25MB/s[0m[1mindexed[0m [32m54.39MB[0m in [36m 0s[0m, [32m243.33MB/s[0m[1mindexed[0m [32m54.53MB[0m in [36m 0s[0m, [32m243.39MB/s[0m[1mindexed[0m [32m54.66MB[0m in [36m 0s[0m, [32m243.45MB/s[0m[1mindexed[0m [32m54.79MB[0m in [36m 0s[0m, [32m243.50MB/s[0m[1mindexed[0m [32m54.92MB[0m in [36m 0s[0m, [32m243.50MB/s[0m[1mindexed[0m [32m55.05MB[0m in [36m 0s[0m, [32m243.57MB/s[0m[1mindexed[0m [32m55.18MB[0m in [36m 0s[0m, [32m243.65MB/s[0m[1mindexed[0m [32m55.31MB[0m in [36m 0s[0m, [32m243.72MB/s[0m[1mindexed[0m [32m55.44MB[0m in [36m 0s[0m, [32m243.81MB/s[0m[1mindexed[0m [32m55.57MB[0m in [36m 0s[0m, [32m243.89MB/s[0m[1mindexed[0m [32m55.71MB[0m in [36m 0s[0m, [32m243.90MB/s[0m[1mindexed[0m [32m55.84MB[0m in [36m 0s[0m, [32m243.76MB/s[0m[1mindexed[0m [32m55.97MB[0m in [36m 0s[0m, [32m243.62MB/s[0m[1mindexed[0m [32m56.10MB[0m in [36m 0s[0m, [32m243.44MB/s[0m[1mindexed[0m [32m56.23MB[0m in [36m 0s[0m, [32m243.35MB/s[0m[1mindexed[0m [32m56.36MB[0m in [36m 0s[0m, [32m243.42MB/s[0m[1mindexed[0m [32m56.49MB[0m in [36m 0s[0m, [32m243.48MB/s[0m[1mindexed[0m [32m56.62MB[0m in [36m 0s[0m, [32m243.56MB/s[0m[1mindexed[0m [32m56.75MB[0m in [36m 0s[0m, [32m243.63MB/s[0m[1mindexed[0m [32m56.88MB[0m in [36m 0s[0m, [32m243.68MB/s[0m[1mindexed[0m [32m57.02MB[0m in [36m 0s[0m, [32m243.77MB/s[0m[1mindexed[0m [32m57.15MB[0m in [36m 0s[0m, [32m243.87MB/s[0m[1mindexed[0m [32m57.28MB[0m in [36m 0s[0m, [32m243.96MB/s[0m[1mindexed[0m [32m57.41MB[0m in [36m 0s[0m, [32m244.06MB/s[0m[1mindexed[0m [32m57.54MB[0m in [36m 0s[0m, [32m244.13MB/s[0m[1mindexed[0m [32m57.67MB[0m in [36m 0s[0m, [32m244.21MB/s[0m[1mindexed[0m [32m57.80MB[0m in [36m 0s[0m, [32m244.24MB/s[0m[1mindexed[0m [32m57.93MB[0m in [36m 0s[0m, [32m244.32MB/s[0m[1mindexed[0m [32m58.06MB[0m in [36m 0s[0m, [32m244.43MB/s[0m[1mindexed[0m [32m58.20MB[0m in [36m 0s[0m, [32m244.50MB/s[0m[1mindexed[0m [32m58.33MB[0m in [36m 0s[0m, [32m244.54MB/s[0m[1mindexed[0m [32m58.46MB[0m in [36m 0s[0m, [32m244.58MB/s[0m[1mindexed[0m [32m58.59MB[0m in [36m 0s[0m, [32m244.66MB/s[0m[1mindexed[0m [32m58.72MB[0m in [36m 0s[0m, [32m244.75MB/s[0m[1mindexed[0m [32m58.85MB[0m in [36m 0s[0m, [32m244.85MB/s[0m[1mindexed[0m [32m58.98MB[0m in [36m 0s[0m, [32m244.89MB/s[0m[1mindexed[0m [32m59.11MB[0m in [36m 0s[0m, [32m244.97MB/s[0m[1mindexed[0m [32m59.24MB[0m in [36m 0s[0m, [32m245.04MB/s[0m[1mindexed[0m [32m59.38MB[0m in [36m 0s[0m, [32m245.10MB/s[0m[1mindexed[0m [32m59.51MB[0m in [36m 0s[0m, [32m245.16MB/s[0m[1mindexed[0m [32m59.64MB[0m in [36m 0s[0m, [32m245.23MB/s[0m[1mindexed[0m [32m59.77MB[0m in [36m 0s[0m, [32m245.31MB/s[0m[1mindexed[0m [32m59.90MB[0m in [36m 0s[0m, [32m245.41MB/s[0m[1mindexed[0m [32m60.03MB[0m in [36m 0s[0m, [32m245.46MB/s[0m[1mindexed[0m [32m60.16MB[0m in [36m 0s[0m, [32m245.49MB/s[0m[1mindexed[0m [32m60.29MB[0m in [36m 0s[0m, [32m245.57MB/s[0m[1mindexed[0m [32m60.42MB[0m in [36m 0s[0m, [32m245.62MB/s[0m[1mindexed[0m [32m60.55MB[0m in [36m 0s[0m, [32m245.69MB/s[0m[1mindexed[0m [32m60.69MB[0m in [36m 0s[0m, [32m245.77MB/s[0m[1mindexed[0m [32m60.82MB[0m in [36m 0s[0m, [32m245.82MB/s[0m[1mindexed[0m [32m60.95MB[0m in [36m 0s[0m, [32m245.89MB/s[0m[1mindexed[0m [32m61.08MB[0m in [36m 0s[0m, [32m245.97MB/s[0m[1mindexed[0m [32m61.21MB[0m in [36m 0s[0m, [32m246.02MB/s[0m[1mindexed[0m [32m61.34MB[0m in [36m 0s[0m, [32m246.10MB/s[0m[1mindexed[0m [32m61.47MB[0m in [36m 0s[0m, [32m246.20MB/s[0m[1mindexed[0m [32m61.60MB[0m in [36m 0s[0m, [32m246.29MB/s[0m[1mindexed[0m [32m61.73MB[0m in [36m 0s[0m, [32m246.37MB/s[0m[1mindexed[0m [32m61.87MB[0m in [36m 0s[0m, [32m246.47MB/s[0m[1mindexed[0m [32m62.00MB[0m in [36m 0s[0m, [32m246.55MB/s[0m[1mindexed[0m [32m62.13MB[0m in [36m 0s[0m, [32m246.63MB/s[0m[1mindexed[0m [32m62.26MB[0m in [36m 0s[0m, [32m246.53MB/s[0m[1mindexed[0m [32m62.39MB[0m in [36m 0s[0m, [32m246.62MB/s[0m[1mindexed[0m [32m62.52MB[0m in [36m 0s[0m, [32m246.71MB/s[0m[1mindexed[0m [32m62.65MB[0m in [36m 0s[0m, [32m246.79MB/s[0m[1mindexed[0m [32m62.78MB[0m in [36m 0s[0m, [32m246.87MB/s[0m[1mindexed[0m [32m62.91MB[0m in [36m 0s[0m, [32m246.95MB/s[0m[1mindexed[0m [32m63.05MB[0m in [36m 0s[0m, [32m247.03MB/s[0m[1mindexed[0m [32m63.18MB[0m in [36m 0s[0m, [32m247.09MB/s[0m[1mindexed[0m [32m63.31MB[0m in [36m 0s[0m, [32m247.18MB/s[0m[1mindexed[0m [32m63.31MB[0m in [36m 0s[0m, [32m246.77MB/s[0m                                                                                                                                                                 [1mindexed[0m [32m2.15GB[0m in [36m 0s[0m, [32m2.15GB/s[0m                                                                                                                                                                 
+> # =====================================================================
+> # 36.1 Tying the sampling distribution to estimation
+> # Our "almonds_samp ..." ... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.1 One sample of 100 sends and its sample mean send hour 
+####################################################
+
+
+> sends_sample_100_ier <- sends_ier |>
++   select(send_ID, send_hour, opened, audience) |>
++   rep_slice_sample(n = 100)
+
+> sends_sample_100_ier
+# A tibble: 100 × 5
+# Groups:   replicate [1]
+   replicate send_ID send_hour opened audience
+       <int>   <int>     <dbl>  <dbl> <chr>   
+ 1         1  310401     14.0       1 UK      
+ 2         1  268828     13.4       0 External
+ 3         1  115530     13.4       0 External
+ 4         1  320334      9.55      1 UK      
+ 5         1  102744     12.6       0 UK      
+ 6         1  345549     15.6       0 External
+ 7         1  381732      9         0 External
+ 8         1  367267     16         0 External
+ 9         1  187904     14.3       0 UK      
+10         1   60813     13.3       0 External
+# ℹ 90 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> sends_sample_100_ier |>
++   summarize(sample_mean = mean(send_hour))
+# A tibble: 1 × 2
+  replicate sample_mean
+      <int>       <dbl>
+1         1        13.3
+
+> # =====================================================================
+> # 36.1.1 Population parameters vs. sample statistics
+> # ================= .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.1.1 Population parameters vs. sample statistics 
+####################################################
+
+
+> sends_ier |>
++   summarize(population_mean = mean(send_hour),
++             population_sd = pop_sd(send_hour))
+# A tibble: 1 × 2
+  population_mean population_sd
+            <dbl>         <dbl>
+1            13.2          3.35
+
+> mu_ier <- mean(sends_ier$send_hour)
+
+> mu_ier
+[1] 13.20987
+
+> sigma_pop_ier <- pop_sd(sends_ier$send_hour)
+
+> sigma_pop_ier
+[1] 3.347837
+
+> sends_sample_100_ier |>
++   summarize(mean_hour = mean(send_hour),
++             sd_hour = sd(send_hour),
++             sample_size = n())
+# A tibble: 1 × 4
+  replicate mean_hour sd_hour sample_size
+      <int>     <dbl>   <dbl>       <int>
+1         1      13.3    2.86         100
+
+> # =====================================================================
+> # 36.1.3 The confidence interval (known sigma, 95%)
+> # ================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.1.3 95% confidence interval using sigma 
+####################################################
+
+
+> sends_sample_100_ier |>
++   summarize(
++     sample_mean = mean(send_hour),
++     lower_bound = mean(send_hour) - 1.96 * sigma_pop_ier / sqrt(length .... [TRUNCATED] 
+# A tibble: 1 × 5
+  replicate sample_mean lower_bound upper_bound captures_mu
+      <int>       <dbl>       <dbl>       <dbl> <lgl>      
+1         1        13.3        12.6        14.0 TRUE       
+
+> # =====================================================================
+> # 36.1.4 The t distribution (sigma unknown, use the sample sd)
+> # ======= .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.1.4 95% confidence interval using the t distribution 
+####################################################
+
+
+> sends_sample_100_ier |>
++   summarize(sample_mean = mean(send_hour), sample_sd = sd(send_hour))
+# A tibble: 1 × 3
+  replicate sample_mean sample_sd
+      <int>       <dbl>     <dbl>
+1         1        13.3      2.86
+
+> sends_sample_100_ier |>
++   summarize(sample_mean = mean(send_hour), sample_sd = sd(send_hour),
++             lower_bound = mean(send_hour) - 1.98 * .... [TRUNCATED] 
+# A tibble: 1 × 6
+  replicate sample_mean sample_sd lower_bound upper_bound captures_mu
+      <int>       <dbl>     <dbl>       <dbl>       <dbl> <lgl>      
+1         1        13.3      2.86        12.7        13.9 TRUE       
+
+> # =====================================================================
+> # 36.1.5 Other confidence levels: 90% and 80%
+> # ======================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.1.5 90% and 80% confidence intervals 
+####################################################
+
+
+> qnorm(0.95)
+[1] 1.644854
+
+> qnorm(0.9)
+[1] 1.281552
+
+> sends_sample_100_ier |>
++   summarize(sample_mean = mean(send_hour),
++             lower_90 = mean(send_hour) - qnorm(0.95) * sigma_pop_ier / sqrt(l .... [TRUNCATED] 
+# A tibble: 1 × 6
+  replicate sample_mean lower_90 upper_90 lower_80 upper_80
+      <int>       <dbl>    <dbl>    <dbl>    <dbl>    <dbl>
+1         1        13.3     12.7     13.8     12.9     13.7
+
+> # =====================================================================
+> # 36.2 Estimation with the bootstrap
+> # 36.2.1 Bootstrap samples
+> # ==== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.2.1 One bootstrap resample of the 100 sends 
+####################################################
+
+
+> sends_sample_100_ier <- sends_sample_100_ier |>
++   ungroup() |>
++   select(-replicate)
+
+> sends_sample_100_ier
+# A tibble: 100 × 4
+   send_ID send_hour opened audience
+     <int>     <dbl>  <dbl> <chr>   
+ 1  310401     14.0       1 UK      
+ 2  268828     13.4       0 External
+ 3  115530     13.4       0 External
+ 4  320334      9.55      1 UK      
+ 5  102744     12.6       0 UK      
+ 6  345549     15.6       0 External
+ 7  381732      9         0 External
+ 8  367267     16         0 External
+ 9  187904     14.3       0 UK      
+10   60813     13.3       0 External
+# ℹ 90 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> boot_sample_ier <- sends_sample_100_ier |>
++   rep_sample_n(size = 100, replace = TRUE, reps = 1)
+
+> boot_sample_ier
+# A tibble: 100 × 5
+# Groups:   replicate [1]
+   replicate send_ID send_hour opened audience
+       <int>   <int>     <dbl>  <dbl> <chr>   
+ 1         1   25411      13.3      0 External
+ 2         1  114538      13.4      0 External
+ 3         1  293140       6        0 External
+ 4         1  346347       6        1 External
+ 5         1  118314      13.3      0 External
+ 6         1  129243      14.8      0 UK      
+ 7         1  139390      13.4      1 External
+ 8         1   58586      13.4      0 External
+ 9         1  345549      15.6      0 External
+10         1   60535      13.3      0 External
+# ℹ 90 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> boot_sample_ier |>
++   summarize(mean_hour = mean(send_hour))
+# A tibble: 1 × 2
+  replicate mean_hour
+      <int>     <dbl>
+1         1      13.3
+
+> show(
++   ggplot(boot_sample_ier, aes(x = send_hour)) +
++     geom_histogram(binwidth = 1, boundary = 0, color = "white") +
++     labs(x = "Hour of  ..." ... [TRUNCATED] 
+
+> show(
++   ggplot(sends_sample_100_ier, aes(x = send_hour)) +
++     geom_histogram(binwidth = 1, boundary = 0, color = "white") +
++     labs(x = "Hou ..." ... [TRUNCATED] 
+
+> status("36.2.1 Thirty-five bootstrap resamples")
+
+####################################################
+#### STATUS: WORKING -- 36.2.1 Thirty-five bootstrap resamples 
+####################################################
+
+
+> bootstrap_samples_35_ier <- sends_sample_100_ier |>
++   rep_sample_n(size = 100, replace = TRUE, reps = 35)
+
+> bootstrap_samples_35_ier
+# A tibble: 3,500 × 5
+# Groups:   replicate [35]
+   replicate send_ID send_hour opened audience
+       <int>   <int>     <dbl>  <dbl> <chr>   
+ 1         1  376734      4         0 UK      
+ 2         1   36335     13.8       0 UK      
+ 3         1   25411     13.3       0 External
+ 4         1  320334      9.55      1 UK      
+ 5         1  269834     16.8       1 UK      
+ 6         1  128433     13.4       0 External
+ 7         1  128433     13.4       0 External
+ 8         1  369663     17         1 External
+ 9         1   26663     13.8       0 UK      
+10         1  203123     14.7       0 UK      
+# ℹ 3,490 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> boot_means_35_ier <- bootstrap_samples_35_ier |>
++   summarize(mean_hour = mean(send_hour))
+
+> boot_means_35_ier
+# A tibble: 35 × 2
+   replicate mean_hour
+       <int>     <dbl>
+ 1         1      13.2
+ 2         2      13.0
+ 3         3      13.1
+ 4         4      13.1
+ 5         5      13.5
+ 6         6      13.2
+ 7         7      13.7
+ 8         8      13.1
+ 9         9      12.8
+10        10      13.3
+# ℹ 25 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> show(
++   ggplot(boot_means_35_ier, aes(x = mean_hour)) +
++     geom_histogram(binwidth = 0.1, color = "white") +
++     labs(x = "Bootstrap sample m ..." ... [TRUNCATED] 
+
+> status("36.2.1 One thousand bootstrap resamples")
+
+####################################################
+#### STATUS: WORKING -- 36.2.1 One thousand bootstrap resamples 
+####################################################
+
+
+> boot_means_ier <- sends_sample_100_ier |>
++   rep_sample_n(size = 100, replace = TRUE, reps = 1000) |>
++   summarize(mean_hour = mean(send_hour))
+
+> boot_means_ier
+# A tibble: 1,000 × 2
+   replicate mean_hour
+       <int>     <dbl>
+ 1         1      13.5
+ 2         2      13.2
+ 3         3      13.0
+ 4         4      13.6
+ 5         5      13.4
+ 6         6      13.8
+ 7         7      13.5
+ 8         8      13.5
+ 9         9      12.8
+10        10      13.6
+# ℹ 990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> show(
++   ggplot(boot_means_ier, aes(x = mean_hour)) +
++     geom_histogram(binwidth = 0.1, color = "white") +
++     labs(x = "Bootstrap sample mean ..." ... [TRUNCATED] 
+
+> boot_means_ier |>
++   summarize(mean_of_means = mean(mean_hour),
++             sd_of_means = sd(mean_hour))
+# A tibble: 1 × 2
+  mean_of_means sd_of_means
+          <dbl>       <dbl>
+1          13.3       0.280
+
+> # =====================================================================
+> # 36.2.3 The infer package workflow
+> # ================================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.2.3 infer: specify, generate, calculate 
+####################################################
+
+
+> sends_sample_100_ier |>
++   specify(response = send_hour) |>
++   calculate(stat = "mean")
+Response: send_hour (numeric)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1  13.3
+
+> sends_sample_100_ier |>
++   specify(response = send_hour) |>
++   generate(reps = 1000, type = "bootstrap")
+Response: send_hour (numeric)
+# A tibble: 100,000 × 2
+# Groups:   replicate [1,000]
+   replicate send_hour
+       <int>     <dbl>
+ 1         1      14.0
+ 2         1      13.4
+ 3         1      16.8
+ 4         1      15.0
+ 5         1      15.6
+ 6         1      13.4
+ 7         1      15.6
+ 8         1      13.3
+ 9         1      12.6
+10         1      14.3
+# ℹ 99,990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> bootstrap_means_ier <- sends_sample_100_ier |>
++   specify(response = send_hour) |>
++   generate(reps = 1000, type = "bootstrap") |>
++   calculate(s .... [TRUNCATED] 
+
+> bootstrap_means_ier
+Response: send_hour (numeric)
+# A tibble: 1,000 × 2
+   replicate  stat
+       <int> <dbl>
+ 1         1  12.8
+ 2         2  13.4
+ 3         3  13.7
+ 4         4  13.1
+ 5         5  13.0
+ 6         6  13.8
+ 7         7  13.6
+ 8         8  13.1
+ 9         9  13.2
+10        10  13.3
+# ℹ 990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> show(visualize(bootstrap_means_ier), "4_visualize_bootstrap_means")
+
+> # =====================================================================
+> # 36.2.4 Confidence intervals using bootstrap samples with infer
+> # ===== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.2.4 Percentile method 
+####################################################
+
+
+> percentile_ci_ier <- bootstrap_means_ier |>
++   get_confidence_interval(level = 0.95, type = "percentile")
+
+> percentile_ci_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1     12.7     13.9
+
+> show(
++   visualize(bootstrap_means_ier) +
++     shade_confidence_interval(endpoints = percentile_ci_ier) +
++     geom_vline(xintercept = mu_ier, li .... [TRUNCATED] 
+
+> status("36.2.4 Standard error method")
+
+####################################################
+#### STATUS: WORKING -- 36.2.4 Standard error method 
+####################################################
+
+
+> SE_boot_ier <- bootstrap_means_ier |>
++   summarize(SE = sd(stat)) |>
++   pull(SE)
+
+> SE_boot_ier
+[1] 0.2829595
+
+> x_bar_ier <- sends_sample_100_ier |>
++   specify(response = send_hour) |>
++   calculate(stat = "mean")
+
+> x_bar_ier
+Response: send_hour (numeric)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1  13.3
+
+> standard_error_ci_ier <- bootstrap_means_ier |>
++   get_confidence_interval(type = "se", point_estimate = x_bar_ier, level = 0.95)
+
+> standard_error_ci_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1     12.7     13.9
+
+> show(
++   visualize(bootstrap_means_ier) +
++     shade_confidence_interval(endpoints = standard_error_ci_ier) +
++     geom_vline(xintercept = mu_ier .... [TRUNCATED] 
+
+> # Did each interval capture the true mean?
+> tibble(method   = c("percentile", "standard error"),
++        lower_ci = c(percentile_ci_ier$lower_ci,  .... [TRUNCATED] 
+# A tibble: 2 × 5
+  method         lower_ci upper_ci    mu captures_mu
+  <chr>             <dbl>    <dbl> <dbl> <lgl>      
+1 percentile         12.7     13.9  13.2 TRUE       
+2 standard error     12.7     13.9  13.2 TRUE       
+
+> # =====================================================================
+> # 36.3 Case study: do UK recipients open more than external ones?
+> # Our  .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.3.1 A study of 50 sends: UK vs. external recipients 
+####################################################
+
+
+> sends_ier |>
++   group_by(audience) |>
++   summarize(sends = n(), open_rate = mean(opened == 1))   # the truth
+# A tibble: 2 × 3
+  audience  sends open_rate
+  <chr>     <int>     <dbl>
+1 External 223014     0.146
+2 UK       161010     0.306
+
+> study_50_ier <- sends_ier |>
++   slice_sample(n = 50) |>
++   transmute(send_ID,
++             audience = factor(audience, levels = c("External", "UK ..." ... [TRUNCATED] 
+
+> study_50_ier
+# A tibble: 50 × 3
+   send_ID audience opened
+     <int> <fct>    <fct> 
+ 1   83948 External no    
+ 2  307755 UK       yes   
+ 3  125976 External no    
+ 4  363847 UK       no    
+ 5   93677 External no    
+ 6  294266 UK       no    
+ 7  319504 UK       no    
+ 8   11835 External no    
+ 9  296444 External yes   
+10  285328 UK       yes   
+# ℹ 40 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> study_50_ier |>
++   group_by(audience, opened) |>
++   summarize(count = n(), .groups = "keep")
+# A tibble: 4 × 3
+# Groups:   audience, opened [4]
+  audience opened count
+  <fct>    <fct>  <int>
+1 External no        23
+2 External yes        9
+3 UK       no        12
+4 UK       yes        6
+
+> # =====================================================================
+> # 36.3.3 Constructing the confidence interval
+> # ======================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- 36.3.3 Bootstrap CI for the difference in open rates (UK - External) 
+####################################################
+
+
+> study_50_ier |>
++   specify(formula = opened ~ audience, success = "yes")
+Response: opened (factor)
+Explanatory: audience (factor)
+# A tibble: 50 × 2
+   opened audience
+   <fct>  <fct>   
+ 1 no     External
+ 2 yes    UK      
+ 3 no     External
+ 4 no     UK      
+ 5 no     External
+ 6 no     UK      
+ 7 no     UK      
+ 8 no     External
+ 9 yes    External
+10 yes    UK      
+# ℹ 40 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> bootstrap_distribution_open_ier <- study_50_ier |>
++   specify(formula = opened ~ audience, success = "yes") |>
++   generate(reps = 1000, type = "bo ..." ... [TRUNCATED] 
+
+> bootstrap_distribution_open_ier
+Response: opened (factor)
+Explanatory: audience (factor)
+# A tibble: 1,000 × 2
+   replicate    stat
+       <int>   <dbl>
+ 1         1 -0.107 
+ 2         2  0.257 
+ 3         3  0.0584
+ 4         4  0.0441
+ 5         5 -0.127 
+ 6         6  0.256 
+ 7         7 -0.139 
+ 8         8 -0.0417
+ 9         9  0.0781
+10        10  0.112 
+# ℹ 990 more rows
+# ℹ Use `print(n = ...)` to see more rows
+
+> bootstrap_distribution_open_ier |>
++   get_confidence_interval(type = "percentile", level = 0.95)
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1   -0.217    0.321
+
+> obs_diff_open_ier <- study_50_ier |>
++   specify(formula = opened ~ audience, success = "yes") |>
++   calculate(stat = "diff in props", order = c("U ..." ... [TRUNCATED] 
+
+> obs_diff_open_ier
+Response: opened (factor)
+Explanatory: audience (factor)
+# A tibble: 1 × 1
+    stat
+   <dbl>
+1 0.0521
+
+> open_ci_se_ier <- bootstrap_distribution_open_ier |>
++   get_confidence_interval(type = "se", point_estimate = obs_diff_open_ier,
++                  .... [TRUNCATED] 
+
+> open_ci_se_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1   -0.217    0.322
+
+> true_diff_ier <- mean(sends_ier$opened[sends_ier$audience == "UK"] == 1) -
++   mean(sends_ier$opened[sends_ier$audience == "External"] == 1)
+
+> true_diff_ier
+[1] 0.1604073
+
+> show(visualize(bootstrap_distribution_open_ier) +
++        shade_confidence_interval(endpoints = open_ci_se_ier) +
++        geom_vline(xintercept =  .... [TRUNCATED] 
+
+> # =====================================================================
+> # Extra: the same comparison with 500 sends
+> # ========================== .... [TRUNCATED] 
+
+####################################################
+#### STATUS: WORKING -- Extra: the same CI with 500 sends 
+####################################################
+
+
+> study_500_ier <- sends_ier |>
++   slice_sample(n = 500) |>
++   transmute(send_ID,
++             audience = factor(audience, levels = c("External", " ..." ... [TRUNCATED] 
+
+> bootstrap_distribution_open_500_ier <- study_500_ier |>
++   specify(formula = opened ~ audience, success = "yes") |>
++   generate(reps = 1000, type  .... [TRUNCATED] 
+
+> obs_diff_open_500_ier <- study_500_ier |>
++   specify(formula = opened ~ audience, success = "yes") |>
++   calculate(stat = "diff in props", order = .... [TRUNCATED] 
+
+> obs_diff_open_500_ier
+Response: opened (factor)
+Explanatory: audience (factor)
+# A tibble: 1 × 1
+   stat
+  <dbl>
+1 0.111
+
+> open_ci_se_500_ier <- bootstrap_distribution_open_500_ier |>
++   get_confidence_interval(type = "se", point_estimate = obs_diff_open_500_ier,
++      .... [TRUNCATED] 
+
+> open_ci_se_500_ier
+# A tibble: 1 × 2
+  lower_ci upper_ci
+     <dbl>    <dbl>
+1   0.0359    0.187
+
+> show(visualize(bootstrap_distribution_open_500_ier) +
++        shade_confidence_interval(endpoints = open_ci_se_500_ier) +
++        geom_vline(xinte .... [TRUNCATED] 
+
+> # Side by side: 50 vs. 500 sends
+> tibble(sample_size = c(50, 500),
++        observed    = c(obs_diff_open_ier$stat, obs_diff_open_500_ier$stat),
++  .... [TRUNCATED] 
+# A tibble: 2 × 8
+  sample_size observed lower_ci upper_ci true_diff width includes_0 captures_true
+        <dbl>    <dbl>    <dbl>    <dbl>     <dbl> <dbl> <lgl>      <lgl>        
+1          50   0.0521  -0.217     0.322     0.160 0.539 TRUE       TRUE         
+2         500   0.111    0.0359    0.187     0.160 0.151 FALSE      TRUE         
+
+> status(paste("M12A steps ran on the IER data.", length(list.files("m12a_ier_plots")),
++              "plots saved in m12a_ier_plots/."), state = "CO ..." ... [TRUNCATED] 
+
+####################################################
+#### STATUS: COMPLETE -- M12A steps ran on the IER data. 9 plots saved in m12a_ier_plots/. 
+####################################################
+
