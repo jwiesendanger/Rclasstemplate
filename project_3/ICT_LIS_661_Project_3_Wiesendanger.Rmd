@@ -1,0 +1,368 @@
+---
+title: "ICT_LIS_661_Project_3_Wiesendanger"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Welcome to Project 3!
+
+Before moving on, please make a copy of this file and rename it in a way that makes a clear distinction between the original file and the file you'll eventually submit.
+
+> Under the headers below, I'll provide you with certain instructions, all of them formatted as blockquotes, like this paragraph is. Under each set of instructions, leave a blank line and then type your (non-blockquoted) response on the line after the blank one. At the very end of this document, I'll provide instructions for *knitting* and submitting the `.Rmd` to Canvas.
+
+## Project 3, Part 1: Your Dataset [1 point]
+
+> For this project, you will need to identify a dataset with at least 100 observations and 5 variables (at least 3 of which are quantitative). A dataset with at least 1,000 observations and 10 variables would be even better—but not necessary. This does not need to be a publicly available dataset, but please ensure that you can use the dataset legally and ethically. Store the data somewhere in your GitHub repository for this class.
+
+> It is fine for this to be a dataset that you have used previously in this class; in fact, *Part 1* of this project repeats much of Project 2. There's real value in repeating that experience on new data, but I also won't blame you for saving yourself some time and copying over text and code from Project 2. However, if you are reusing a dataset, you must make sure that the dataset is appropriate for performing the analyses I am asking you to do here!
+
+I use the same dataset as Project 2: the **Individual Email Results (IER)** export from the University of Kentucky's Salesforce CRM. Each row is one recipient of one email sent through Salesforce Marketing Cloud. The copy in my repository (`activity_data/ier_deidentified.csv.gz`) is de-identified. Recipient email addresses, contact IDs and subscriber IDs are removed. Only the recipient's email domain stays.
+
+The dataset is appropriate for this project:
+
+- It has more than 380,000 observations and 15 variables, which is far above the minimum.
+- It has quantitative variables (`Opened`, `Clicked`, `Number of Total Clicks`, `Links Clicked`, `Hard Bounce`), and I calculate more per email (sends, open rate, click rate).
+- It has a categorical variable (recipient domain) that splits recipients into groups. This lets me compare two proportions (Part 2).
+- At the email level, it has a quantitative predictor (send size) and a quantitative outcome (open rate). This lets me do a regression (Part 3).
+
+> In the code chunk below, please load the dataset into this document. (Keep in mind that you can—and may need to—load packages as part of this or any other code chunk; however, please do not try to install any packages here). [.5 points]
+
+```{r load-data, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(moderndive)
+library(infer)
+library(here)
+
+# De-identified copy of the Individual Email Results export
+# (made with prep_project2_data.R: recipient emails, contact IDs and
+#  subscriber IDs removed; only the recipient's email domain is kept)
+ier <- read_csv(here("activity_data", "ier_deidentified.csv.gz"),
+                show_col_types = FALSE)
+
+set.seed(76)  # makes the bootstrap in Part 3 repeatable
+```
+
+> As needed, perform any data cleaning (including "tidying" or "wrangling") on the data in the code chunk below. [.5 points]
+
+```{r clean-data}
+# 1. Clean, consistent column names (same as Project 2)
+ier <- ier |>
+  rename(email_name        = `Individual Email Result: Email Name`,
+         batch_id          = BatchID,
+         clicked           = Clicked,
+         date_bounced      = `Date Bounced`,
+         date_sent         = `Date Sent`,
+         date_unsubscribed = `Date Unsubscribed`,
+         email_asset_id    = `Email Asset ID`,
+         email_id          = `Email ID`,
+         from_name         = `From Name`,
+         hard_bounce       = `Hard Bounce`,
+         links_clicked     = `Links Clicked`,
+         total_clicks      = `Number of Total Clicks`,
+         opened            = Opened)
+
+# 2. Real dates and a bounce flag
+ier <- ier |>
+  mutate(sent_datetime = as.POSIXct(date_sent, format = "%m/%d/%Y, %I:%M %p"),
+         sent_date     = as.Date(sent_datetime),
+         bounced       = !is.na(date_bounced))
+
+# 3. Group recipient domains into readable categories (same as Project 2)
+ier <- ier |>
+  mutate(domain_group = case_when(
+    recipient_domain %in% c("uky.edu", "email.uky.edu")              ~ "UK (uky.edu)",
+    recipient_domain == "gmail.com"                                  ~ "Gmail",
+    recipient_domain %in% c("icloud.com", "me.com", "mac.com")       ~ "Apple iCloud",
+    recipient_domain %in% c("yahoo.com", "aol.com")                  ~ "Yahoo / AOL",
+    recipient_domain %in% c("outlook.com", "hotmail.com",
+                            "live.com", "msn.com")                   ~ "Microsoft (Outlook/Hotmail)",
+    str_detect(recipient_domain, "kyschools\\.us$|k12|isd\\.")       ~ "K-12 school",
+    TRUE                                                             ~ "Other"))
+
+# 4. One row per email, for the regression in Part 3.
+#    Emails sent to fewer than 100 people (tests, one-offs) have open rates
+#    near 0% or 100%, so I keep only emails with 100+ recipients.
+emails <- ier |>
+  group_by(email_name) |>
+  summarize(sends       = n(),
+            open_rate   = mean(opened),
+            click_rate  = mean(clicked),
+            gmail_share = mean(domain_group == "Gmail"),
+            apple_share = mean(domain_group == "Apple iCloud"),
+            .groups     = "drop") |>
+  filter(sends >= 100) |>
+  mutate(log10_sends = log10(sends))
+```
+
+## Project 3, Part 2: Exploratory Data Analysis [3 points]
+
+> In Modules 9 and 10, we emphasized that it is important to explore our data before we proceed to analysis. For this part of the project, you will therefore carry out some exploratory data analysis.
+
+### Examine Raw Data
+
+> In the code chunk below, run some code for examining (some of) the raw data in your dataset. [1 point]
+
+I used click rate because Project 2 found it was the most trustworthy measure for these two groups.
+UK recipients clicked at 1.98% and Gmail at 0.53%, a difference of 1.44 points (95% CI 1.36 to 1.52, p < 2e-16). The test rejects H₀.
+A check: 20% of UK clicks have no recorded open, which could be Microsoft link scanning. Counting only clicks that have an open, UK still clicks about three times as often as Gmail.
+
+```{r raw-data}
+# Every variable, its type and its first values
+glimpse(ier)
+
+# Five random recipient rows (only de-identified columns)
+ier |>
+  select(email_name, from_name, sent_date, domain_group, opened, clicked, total_clicks) |>
+  slice_sample(n = 5)
+
+# The email-level data used in Part 3
+emails |>
+  arrange(desc(sends)) |>
+  head(10)
+```
+
+The recipient-level data has **`r format(nrow(ier), big.mark = ",")` rows**. Each row is one person receiving one email. `opened` and `clicked` are 0/1 flags. The email-level data has **`r nrow(emails)` emails** with 100 or more recipients. Send sizes go from `r min(emails$sends)` to `r format(max(emails$sends), big.mark = ",")` recipients.
+
+### Summarize Data
+
+> In the code chunk below, run some code for calculating summary statistics for your dataset. [1 point]
+
+```{r summary-stats}
+# Recipient level: overall rates
+recipient_stats <- ier |>
+  summarize(recipients  = n(),
+            open_rate   = mean(opened),
+            click_rate  = mean(clicked),
+            bounce_rate = mean(bounced))
+recipient_stats
+
+# Recipient level: rates by domain group
+domain_stats <- ier |>
+  group_by(domain_group) |>
+  summarize(recipients        = n(),
+            open_rate         = mean(opened),
+            click_rate        = mean(clicked),
+            clicks_with_open  = mean(clicked == 1 & opened == 1)) |>
+  arrange(desc(recipients))
+domain_stats
+
+# Email level: the two variables for the regression
+emails |>
+  select(sends, log10_sends, open_rate, click_rate) |>
+  tidy_summary()
+```
+
+Across all recipients, the open rate is `r scales::percent(recipient_stats$open_rate, accuracy = 0.1)` and the click rate is `r scales::percent(recipient_stats$click_rate, accuracy = 0.1)`. The two largest groups are UK addresses and Gmail addresses. Together they are `r scales::percent(sum(domain_stats$recipients[domain_stats$domain_group %in% c("UK (uky.edu)", "Gmail")]) / nrow(ier), accuracy = 1)` of all recipients.
+
+At the email level, send size is very right-skewed. The median email went to `r format(median(emails$sends), big.mark = ",")` people, but the mean is `r format(round(mean(emails$sends)), big.mark = ",")`. For this reason, I use `log10_sends` (2 = 100, 3 = 1,000, 4 = 10,000) in the regression.
+
+### Visualize Data
+
+> In the code chunk below, run some code for carrying out an appropriate visualization for at least one key variable in your dataset. [1 point]
+
+This uses the 55 emails with 100+ sends.
+The slope is −0.135 (p < 0.001): each tenfold increase in send size lowers the open rate by about 13.5 points. R² = 0.32, and the bootstrap CI agrees with the standard one.The effect holds after controlling for Gmail and Apple share. The residual plot shows no pattern.The practical takeaways are to compare open rates only among emails of a similar size, to segment large lists, and to use the model as a benchmark for new sends.
+
+```{r visualize, fig.width = 9, fig.height = 4.5, message = FALSE}
+# Key variable 1: click rate by domain group (recipient level)
+domain_stats |>
+  mutate(domain_group = fct_reorder(domain_group, click_rate)) |>
+  ggplot(aes(x = click_rate, y = domain_group)) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  geom_text(aes(label = scales::percent(click_rate, accuracy = 0.1)),
+            hjust = -0.15, size = 3.3) +
+  scale_x_continuous(labels = scales::label_percent(accuracy = 1),
+                     expand = expansion(mult = c(0, 0.2))) +
+  labs(title = "Click rate by recipient email domain",
+       x = "Click rate", y = NULL) +
+  theme_minimal(base_size = 12)
+
+# Key variable 2: open rate vs. send size (email level)
+ggplot(emails, aes(x = log10_sends, y = open_rate)) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 0.6) +
+  scale_y_continuous(labels = scales::label_percent(accuracy = 1)) +
+  labs(title = "Open rate vs. send size (emails with 100+ recipients)",
+       x = "Send size (log10 recipients; 2 = 100, 3 = 1,000, 4 = 10,000)",
+       y = "Open rate") +
+  theme_minimal(base_size = 12)
+```
+
+The first chart shows that click rates are very different between domain groups. The "Other" group has the highest rate. But Project 2 showed that security scanners cause most of those clicks. The second chart shows that bigger sends have lower open rates. I test both patterns below.
+
+## Project 3, Part 2: Comparing Means or Proportions [3 points]
+
+> In Module 13, we learned how to use hypothesis testing to compare two means or proportions. For this part of the project, you will be carrying out a hypothesis test for a similar comparison involving your own data.
+
+### Hypotheses
+
+> Below, please describe a null hypothesis and an alternative hypothesis related to your data that involves comparing means or proportions. [1 point]
+
+I compare the **click rate** of recipients with UK addresses and recipients with Gmail addresses. I use click rate, not open rate. Project 2 showed that open rates are not reliable for some providers (for example, Apple Mail Privacy Protection makes false opens). Click rate for UK and Gmail recipients was the most reliable measure in Project 2.
+
+- **Null hypothesis (H~0~):** the click rate for UK recipients is equal to the click rate for Gmail recipients. *p*~UK~ − *p*~Gmail~ = 0.
+- **Alternative hypothesis (H~A~):** the two click rates are different. *p*~UK~ − *p*~Gmail~ ≠ 0.
+
+I use a significance level of α = 0.05 and a two-sided test.
+
+### Data Analysis
+
+> In the code chunk below, please carry out a test of the hypotheses you described above. Then, below the code chunk, summarize the results of this analysis; pay particular attention to statistical significance! [1 points]
+
+```{r compare-proportions}
+# Keep only UK and Gmail recipients; make "clicked" a yes/no factor for infer
+uk_gmail <- ier |>
+  filter(domain_group %in% c("UK (uky.edu)", "Gmail")) |>
+  mutate(click_or_not = factor(if_else(clicked == 1, "clicked", "no click"),
+                               levels = c("clicked", "no click")),
+         domain_group = factor(domain_group, levels = c("UK (uky.edu)", "Gmail")))
+
+# The observed click rates
+uk_gmail |>
+  group_by(domain_group) |>
+  summarize(recipients = n(), clicks = sum(clicked), click_rate = mean(clicked))
+
+# Observed difference in proportions (UK minus Gmail)
+obs_diff <- uk_gmail |>
+  specify(click_or_not ~ domain_group, success = "clicked") |>
+  calculate(stat = "diff in props", order = c("UK (uky.edu)", "Gmail"))
+obs_diff
+
+# Theory-based two-sample test for proportions, with a 95% confidence interval
+click_test <- uk_gmail |>
+  prop_test(click_or_not ~ domain_group,
+            order = c("UK (uky.edu)", "Gmail"),
+            success = "clicked",
+            alternative = "two-sided",
+            conf_int = TRUE)
+click_test
+
+# Check: count only clicks that also have an open (removes most scanner clicks)
+uk_gmail |>
+  group_by(domain_group) |>
+  summarize(click_rate_with_open = mean(clicked == 1 & opened == 1),
+            clicks_without_open  = mean(opened[clicked == 1] == 0))
+```
+
+With more than 280,000 recipients, the simulation (permutation) approach from Module 13 is very slow. So I use the theory-based test for two proportions, which gives the same answer for samples of this size.
+
+- UK recipients clicked at **`r scales::percent(mean(uk_gmail$clicked[uk_gmail$domain_group == "UK (uky.edu)"]), accuracy = 0.01)`** and Gmail recipients clicked at **`r scales::percent(mean(uk_gmail$clicked[uk_gmail$domain_group == "Gmail"]), accuracy = 0.01)`**.
+- The observed difference is **`r round(obs_diff$stat * 100, 2)` percentage points**.
+- The test statistic is χ² = `r format(round(click_test$statistic), big.mark = ",")` and the *p*-value is **`r format.pval(click_test$p_value, digits = 2)`**. This is far below α = 0.05. So I **reject the null hypothesis**.
+- The 95% confidence interval for the difference is **`r round(click_test$lower_ci * 100, 2)` to `r round(click_test$upper_ci * 100, 2)` percentage points**. The interval does not include 0, which agrees with the test.
+
+The check at the end of the chunk is important. About `r scales::percent(mean(uk_gmail$opened[uk_gmail$clicked == 1 & uk_gmail$domain_group == "UK (uky.edu)"] == 0), accuracy = 1)` of UK clicks have no recorded open. Some of these can be Microsoft link scanning. When I count only clicks with an open, UK still clicks at about three times the Gmail rate. So the result does not come only from machine clicks.
+
+### Conclusions
+
+> Below, interpret the results of this analysis (that is, describe what the results mean for your data and your hypotheses). Please also discuss any practical implications of these results (that is, explain how people might wish to think or act differently based on these results). [1 point]
+
+**Interpretation**
+UK recipients click our emails much more often than Gmail recipients. The difference is statistically significant and it is also large in practice: the UK click rate is almost four times the Gmail rate. With a sample this large, almost any difference is significant. So the size of the difference is the more important result.
+
+**Limitations**
+This test does not prove that the email provider causes the difference. The two groups are different audiences. UK addresses are mostly current students, faculty and staff. Gmail addresses are mostly prospective students and families. The two groups also mostly received different emails. Also, each person can receive more than one email, so the rows are not fully independent. This makes the *p*-value smaller than it should be. But the difference is so large that the conclusion does not change.
+
+- Do not report one overall click rate for all recipients. Report click rate by audience or by domain group, because the groups behave very differently.
+- Gmail recipients are the second-largest group and the least engaged. This group is the largest opportunity. Project 2 suggests that we examine inbox placement (Promotions tab and spam) for Gmail.
+- Before we compare campaigns, we must make sure that they have a similar audience mix. Otherwise, a campaign to UK addresses will always look better than a campaign to prospects.
+
+## Project 3, Part 3: Regression [3 points]
+
+> In Module 14, we learned how to apply hypothesis testing to a regression analysis (which explores the relationship between two variables. For this part of the project, you will be carrying out a hypothesis test for a regression involving your own data.
+
+### Hypotheses
+
+> Below, please describe a null hypothesis and an alternative hypothesis related to your data that can be tested using regression. [1 point]
+
+In Project 2, one of my research questions was: "Do larger sends get lower open rates?" I test this with a regression at the email level (`r nrow(emails)` emails with 100+ recipients). The outcome is `open_rate`. The predictor is `log10_sends`.
+
+- **Null hypothesis (H~0~):** send size has no linear relationship with open rate. The slope β~1~ = 0.
+- **Alternative hypothesis (H~A~):** send size has a linear relationship with open rate. The slope β~1~ ≠ 0.
+
+I use a significance level of α = 0.05.
+
+### Data Analysis
+
+> In the code chunk below, please carry out a regression that will test the hypotheses listed above. Then, below the code chunk, summarize the results of this analysis. Make particular reference to relevant statistics, including coefficient and p-value. [1 point]
+
+```{r regression, fig.width = 9, fig.height = 4, message = FALSE}
+# Simple linear regression: open rate on send size
+size_model <- lm(open_rate ~ log10_sends, data = emails)
+size_table <- get_regression_table(size_model)
+size_table
+get_regression_summaries(size_model)
+
+# Simulation-based check: bootstrap 95% CI for the slope
+boot_slope <- emails |>
+  specify(open_rate ~ log10_sends) |>
+  generate(reps = 1000, type = "bootstrap") |>
+  calculate(stat = "slope")
+boot_ci <- boot_slope |>
+  get_confidence_interval(level = 0.95, type = "percentile")
+boot_ci
+
+# Robustness check: control for the provider mix (Gmail and Apple share)
+mix_model <- lm(open_rate ~ log10_sends + gmail_share + apple_share, data = emails)
+mix_table <- get_regression_table(mix_model)
+mix_table
+
+# Residual check for the simple model
+size_points <- get_regression_points(size_model)
+ggplot(size_points, aes(x = open_rate_hat, y = residual)) +
+  geom_point(alpha = 0.7) +
+  geom_hline(yintercept = 0, colour = "blue") +
+  labs(title = "Residuals vs. fitted values",
+       x = "Fitted open rate", y = "Residual") +
+  theme_minimal(base_size = 12)
+```
+
+```{r regression-values, include = FALSE}
+slope    <- size_table$estimate[size_table$term == "log10_sends"]
+slope_p  <- size_table$p_value[size_table$term == "log10_sends"]
+slope_lo <- size_table$lower_ci[size_table$term == "log10_sends"]
+slope_hi <- size_table$upper_ci[size_table$term == "log10_sends"]
+r2       <- get_regression_summaries(size_model)$r_squared
+mix_slope <- mix_table$estimate[mix_table$term == "log10_sends"]
+mix_p     <- mix_table$p_value[mix_table$term == "log10_sends"]
+```
+
+- **Coefficient:** 
+the slope for `log10_sends` is **`r round(slope, 3)`**. Each time a send becomes ten times bigger (for example, from 1,000 to 10,000 recipients), the expected open rate goes down by about **`r round(abs(slope) * 100, 1)` percentage points**.
+- **p-value:** 
+the *p*-value for the slope is **`r format.pval(slope_p, digits = 2, eps = 0.001)`**. This is below α = 0.05. So I **reject the null hypothesis**.
+- **Confidence interval:** 
+the 95% confidence interval for the slope is **`r round(slope_lo, 3)` to `r round(slope_hi, 3)`**. The bootstrap interval (`r round(boot_ci$lower_ci, 3)` to `r round(boot_ci$upper_ci, 3)`) agrees. Neither interval includes 0.
+- **Fit:** 
+R² = `r round(r2, 2)`. Send size explains about `r round(r2 * 100)`% of the variation in open rate between emails.
+- **Robustness:** 
+when I add Gmail share and Apple share to the model, the send-size slope is `r round(mix_slope, 3)` (*p* `r format.pval(mix_p, digits = 2, eps = 0.001)`). The effect stays almost the same.
+
+### Conclusions
+
+> Below, interpret the results of this analysis (that is, describe what the results mean for your data and your hypotheses). Please also discuss any practical implications of these results (that is, explain how people might wish to think or act differently based on these results). [1 point]
+
+**Interpretation.** 
+Bigger sends have lower open rates, and the relationship is statistically significant. The effect is not small. A send to 100,000 people has an expected open rate about `r round(abs(slope) * 3 * 100)` percentage points lower than a send to 100 people. The relationship stays when I control for the share of Gmail and Apple recipients. So the provider mix does not explain it.
+
+**Limitations.** 
+This is an observational relationship, not proof of cause. Large sends are usually broad marketing sends to prospects, and small sends are usually targeted messages to people who expect them. So the type of email and the audience can cause part of the effect, not only the size. Also, open rate is not a perfect measure (see Part 2 and Project 2). The residual plot shows no clear pattern, so a straight line is a reasonable model. But some emails are far from the line. One email has an open rate about 46 percentage points above its expected value. The bootstrap interval does not need the usual normal assumptions, and it agrees with the theory-based interval.
+
+- Compare an email's open rate only with emails of a similar size. A 15% open rate is poor for a send to 300 people, but it is normal for a send to 100,000 people.
+- Segment large lists. Smaller, targeted sends get more opens per person. A big send can be better as several smaller sends with content for each audience.
+- Use this model as a benchmark. For a new send, the model gives an expected open rate. A result far below the expected rate is a sign to examine deliverability or content.
+
+# Submitting Project 3
+
+After you've completed all parts of this assignment to your satisfaction, click on the `Knit` button in the toolbar at the top of this pane. When/if prompted, please indicate that you wish to knit to an HTML file. Knitting to PDF or Word are fancy tricks but take some more setting up, and that's beyond the scope of this class.
+
+After RStudio has finished knitting the file, it will bring it up in a special RStudio interface. **You should use this interface to review the document and make sure that everything appears as you want.** Then, however, you should navigate to the same folder where you have stored this `.Rmd` file, and you will find a `.html` file with the same name in that same folder. You can open that file to view this in your browser; more importantly, this is the file that you should submit to Canvas to complete this assignment.
+
+I cannot accept any submission of your work besides the knit `.html` file! If you are having trouble knitting, please get in touch with me instead of submitting the `.Rmd` file and hoping it will work instead. Likewise, please don't attempt to manually convert this `.Rmd` file into an `.html` file—that will not work either.
+
+Speaking of having your data, though, it would be nice to have access to all the work you've done in addition to the `.html` file. Please open GitHub desktop, navigate to your repository for this class, *commit* the changes that you've made in completing this project, and *push* those changes to GitHub. I will also ask you to do this if you need any help along the way.
