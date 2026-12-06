@@ -1,0 +1,398 @@
+---
+title: "ICT_LIS_661_Final_Project_Wiesendanger"
+author: "John Wiesendanger"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+# The Data Problem and Research Questions
+
+At the University of Kentucky, offices across campus send email to students, applicants, families and alumni through Salesforce Marketing Cloud. Those offices, and my team, judge whether an email "worked" mostly by its **open rate** and **click rate**. In Project 2, I found reasons to doubt that those numbers mean what people think they mean. Open rates ranged from about 2.5% for Gmail recipients to more than 60% for Apple iCloud recipients, and some recipients had hundreds of clicks on a single email.
+
+**The data problem:** if the email provider (and the machines it runs) shapes our engagement metrics as much as people do, then our reporting may reward or penalize emails for the wrong reasons. This final project tests that idea directly.
+
+**Research questions:**
+
+1. Does a recipient's email provider change the chance that an "open" is recorded, even for the same kinds of emails?
+2. Are clicks a more consistent measure of engagement across providers than opens?
+3. Is there evidence of machine (non-human) clicking in some recipient groups?
+4. Despite these problems, do open rates still carry real information about which emails people engage with?
+
+# Data Description, Preparation, and Exploration [5 points]
+
+> In the code chunk below, run all the code necessary to load your data and carry out some exploratory data analysis (take note of the questions below). [1 point]
+
+```{r load-explore}
+library(tidyverse)
+library(here)
+library(broom)
+
+# ---- Load ------------------------------------------------------------
+# De-identified copy of the Individual Email Results export
+# (made with prep_project2_data.R: recipient emails, contact IDs and
+#  subscriber IDs removed; only the recipient's email domain is kept)
+ier_raw <- read_csv(here("activity_data", "ier_deidentified.csv.gz"),
+                    show_col_types = FALSE)
+n_rows_raw <- nrow(ier_raw)
+n_cols_raw <- ncol(ier_raw)
+
+# ---- Tidy and wrangle ------------------------------------------------
+ier <- ier_raw |>
+  rename(email_name        = `Individual Email Result: Email Name`,
+         batch_id          = BatchID,
+         clicked           = Clicked,
+         date_bounced      = `Date Bounced`,
+         date_sent         = `Date Sent`,
+         date_unsubscribed = `Date Unsubscribed`,
+         email_asset_id    = `Email Asset ID`,
+         email_id          = `Email ID`,
+         from_name         = `From Name`,
+         hard_bounce       = `Hard Bounce`,
+         links_clicked     = `Links Clicked`,
+         total_clicks      = `Number of Total Clicks`,
+         opened            = Opened) |>
+  mutate(sent_datetime = as.POSIXct(date_sent, format = "%m/%d/%Y, %I:%M %p"),
+         sent_date     = as.Date(sent_datetime),
+         bounced       = !is.na(date_bounced),
+         domain_group  = case_when(
+           recipient_domain %in% c("uky.edu", "email.uky.edu")        ~ "UK (uky.edu)",
+           recipient_domain == "gmail.com"                            ~ "Gmail",
+           recipient_domain %in% c("icloud.com", "me.com", "mac.com") ~ "Apple iCloud",
+           recipient_domain %in% c("yahoo.com", "aol.com")            ~ "Yahoo / AOL",
+           recipient_domain %in% c("outlook.com", "hotmail.com",
+                                   "live.com", "msn.com")             ~ "Microsoft (Outlook/Hotmail)",
+           str_detect(recipient_domain, "kyschools\\.us$|k12|isd\\.") ~ "K-12 school",
+           TRUE                                                       ~ "Other"))
+
+# Bounced emails were never delivered, so they can't be opened or clicked.
+# Engagement analyses use delivered emails only.
+delivered <- ier |> filter(!bounced)
+
+# One row per email (campaign) for email-level analysis.
+# Emails with fewer than 100 recipients (tests, one-offs) give unstable
+# 0% / 100% rates, so they are left out of email-level statistics.
+emails <- delivered |>
+  group_by(email_name) |>
+  summarize(sends       = n(),
+            open_rate   = mean(opened),
+            click_rate  = mean(clicked),
+            apple_share = mean(domain_group == "Apple iCloud"),
+            gmail_share = mean(domain_group == "Gmail"),
+            uk_share    = mean(domain_group == "UK (uky.edu)"),
+            .groups = "drop") |>
+  filter(sends >= 100)
+
+# ---- Explore: overview -------------------------------------------------
+glimpse(ier)
+
+ier |>
+  select(opened, clicked, total_clicks, links_clicked, hard_bounce) |>
+  summary()
+
+# ---- Explore: recipient-level summary statistics -------------------------
+overall <- delivered |>
+  summarize(recipients        = n(),
+            open_rate         = mean(opened),
+            click_rate        = mean(clicked),
+            mean_total_clicks = mean(total_clicks),
+            sd_total_clicks   = sd(total_clicks),
+            max_total_clicks  = max(total_clicks))
+overall
+
+# ---- Explore: by provider (domain group) ---------------------------------
+by_domain <- delivered |>
+  group_by(domain_group) |>
+  summarize(recipients         = n(),
+            open_rate          = mean(opened),
+            click_rate         = mean(clicked),
+            clickers           = sum(clicked == 1),
+            clickers_no_open   = mean(opened[clicked == 1] == 0),
+            mean_clicks_if_clk = mean(total_clicks[clicked == 1]),
+            median_clicks_if_clk = median(total_clicks[clicked == 1]),
+            .groups = "drop") |>
+  arrange(desc(recipients))
+
+by_domain |>
+  mutate(across(c(open_rate, click_rate, clickers_no_open),
+                ~ scales::percent(.x, accuracy = 0.1)),
+         mean_clicks_if_clk = round(mean_clicks_if_clk, 2),
+         recipients = format(recipients, big.mark = ",")) |>
+  knitr::kable(col.names = c("Domain group", "Recipients", "Open rate",
+                             "Click rate", "Clickers", "Clickers with no open",
+                             "Mean clicks per clicker", "Median clicks per clicker"),
+               align = c("l", rep("r", 7)))
+
+# ---- Explore: email-level summary statistics -----------------------------
+email_stats <- emails |>
+  summarize(n_emails      = n(),
+            median_sends  = median(sends),
+            mean_open     = mean(open_rate),
+            sd_open       = sd(open_rate),
+            mean_click    = mean(click_rate),
+            sd_click      = sd(click_rate),
+            cor_open_click = cor(open_rate, click_rate))
+email_stats
+```
+
+### Visualizations
+
+```{r viz-domain, fig.width = 9, fig.height = 4.5}
+# Plot 1: open and click rates by provider, side by side
+by_domain |>
+  pivot_longer(c(open_rate, click_rate), names_to = "metric", values_to = "rate") |>
+  mutate(metric = factor(recode(metric, open_rate = "Open rate",
+                                click_rate = "Click rate"),
+                         levels = c("Open rate", "Click rate")),
+         domain_group = fct_reorder(domain_group, recipients)) |>
+  ggplot(aes(x = rate, y = domain_group)) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  geom_text(aes(label = scales::percent(rate, accuracy = 0.1)),
+            hjust = -0.15, size = 3.2) +
+  facet_wrap(~ metric, scales = "free_x") +
+  scale_x_continuous(labels = scales::label_percent(accuracy = 1),
+                     expand = expansion(mult = c(0, 0.3))) +
+  labs(title = "Open rates swing widely by provider; click rates much less",
+       subtitle = "Delivered emails only; providers ordered by number of recipients",
+       x = NULL, y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid.minor = element_blank(),
+        plot.title = element_text(face = "bold"))
+```
+
+```{r viz-clicks, fig.width = 9, fig.height = 4.5}
+# Plot 2: how many clicks each clicker made, by provider (log scale)
+delivered |>
+  filter(clicked == 1,
+         domain_group %in% c("UK (uky.edu)", "Gmail", "Apple iCloud", "Other")) |>
+  ggplot(aes(x = domain_group, y = total_clicks)) +
+  geom_boxplot(fill = "grey90", outlier.alpha = 0.3) +
+  scale_y_log10() +
+  labs(title = "Clicks per clicker by provider",
+       subtitle = "Each point beyond the whiskers is one recipient; y-axis on a log scale",
+       x = NULL, y = "Total clicks on one email (log scale)") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+```{r viz-email, fig.width = 8, fig.height = 4.5}
+# Plot 3: email-level open rate vs click rate
+ggplot(emails, aes(x = open_rate, y = click_rate)) +
+  geom_point(aes(size = sends), alpha = 0.6, color = "steelblue") +
+  geom_smooth(method = "lm", se = TRUE, color = "black") +
+  scale_x_continuous(labels = scales::label_percent()) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  scale_size_continuous(labels = scales::label_comma()) +
+  labs(title = "Emails with higher open rates also tend to get more clicks",
+       subtitle = "One point per email with 100+ delivered recipients",
+       x = "Open rate", y = "Click rate", size = "Recipients") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+> Describe your dataset, including a reference, a description of the data collection procedure, and its size (number of observations and variables). [1 point]
+
+The dataset is an **Individual Email Results (IER)** export from the University of Kentucky's Salesforce CRM, which records the results of emails sent through Salesforce Marketing Cloud. It is internal institutional data with no public URL. The copy used here is stored in my class GitHub repository as `activity_data/ier_deidentified.csv.gz`. I made it with `prep_project2_data.R`, which removes recipient email addresses, contact IDs and subscriber IDs and keeps only each recipient's email domain.
+
+The data is collected automatically. When an email is sent, Marketing Cloud creates one row per recipient, then updates that row when the email bounces, when a tracking image loads (an "open"), when a tracked link is clicked or when the person unsubscribes. So each row reflects a mix of human actions and software behavior. Send dates run from `r format(min(ier$sent_date, na.rm = TRUE), "%B %d, %Y")` to `r format(max(ier$sent_date, na.rm = TRUE), "%B %d, %Y")`, but nearly all of the volume falls in the week of September 14–20, 2026.
+
+The de-identified file has **`r format(n_rows_raw, big.mark = ",")` observations** (one per recipient per email) and **`r n_cols_raw` variables**. These rows cover `r n_distinct(ier$email_name)` different emails, `r nrow(emails)` of which reached 100 or more delivered recipients.
+
+> Explain any tidying and wrangling that you performed on the data and why you took those steps. [1 point]
+
+- **Renamed columns** to short, consistent `snake_case` names, because the export's names (such as `Individual Email Result: Email Name`) are long and awkward to type in code.
+- **Converted the send date** from text (`"9/14/2026, 1:46 PM"`) into a real date-time so I could check the date range.
+- **Created a `bounced` flag** from the bounce date (a blank date means no bounce), then **removed bounced rows** from the engagement analyses. A bounced email was never delivered, so counting it would make providers with more bounces look less engaged for a reason unrelated to opens or clicks.
+- **Grouped recipient domains into seven provider groups** (UK, Gmail, Apple iCloud, Yahoo/AOL, Microsoft, K-12 schools and Other). There are hundreds of domains, and the provider, not the exact domain, is what controls how images and links are handled.
+- **Built an email-level table** (`emails`) with one row per email: its number of recipients, open rate, click rate and provider mix. I kept only emails with 100+ delivered recipients, because tiny test sends produce 0% or 100% rates that would distort the regression.
+
+> Provide a description of key variables and their summary statistics. What do these summary statistics tell you about the data? [1 point]
+
+- **`opened`** (0/1): whether an open was recorded. Its mean, the overall open rate, is `r scales::percent(overall$open_rate, accuracy = 0.1)` for delivered emails. By provider, it ranges from `r scales::percent(min(by_domain$open_rate), accuracy = 0.1)` to `r scales::percent(max(by_domain$open_rate), accuracy = 0.1)`, a huge spread for emails from the same offices in the same week.
+- **`clicked`** (0/1): whether the recipient clicked at least one link. The overall click rate is `r scales::percent(overall$click_rate, accuracy = 0.1)`. The major consumer providers sit in a much tighter band than their open rates do (see the table above).
+- **`total_clicks`**: clicks per recipient, counting repeats. The mean is `r round(overall$mean_total_clicks, 3)` with a standard deviation of `r round(overall$sd_total_clicks, 2)` and a maximum of `r format(overall$max_total_clicks, big.mark = ",")`. A standard deviation many times larger than the mean signals extreme right skew: almost everyone has 0 clicks, and a handful have hundreds.
+- **`domain_group`**: the recipient's provider. UK addresses (`r format(by_domain$recipients[by_domain$domain_group == "UK (uky.edu)"], big.mark = ",")`) and Gmail (`r format(by_domain$recipients[by_domain$domain_group == "Gmail"], big.mark = ",")`) make up most of the delivered emails.
+- **Email-level `open_rate` and `click_rate`**: across the `r email_stats$n_emails` emails with 100+ recipients, the mean open rate is `r scales::percent(email_stats$mean_open, accuracy = 0.1)` (SD `r round(email_stats$sd_open * 100, 1)` points) and the mean click rate is `r scales::percent(email_stats$mean_click, accuracy = 0.1)` (SD `r round(email_stats$sd_click * 100, 1)` points). The correlation between them is `r round(email_stats$cor_open_click, 2)`.
+
+Together, these statistics suggest that the provider changes recorded opens far more than recorded clicks, that a few recipients generate very large click counts, and that open and click rates still move together at the email level.
+
+> Explain how you visualized key variables, why you chose those visualizations, and what they tell you about the data. [1 point]
+
+1. **Faceted bar chart of open and click rates by provider.** The rates are already summarized, so bars (`geom_col`) are the clearest way to compare them across categories. I used separate facets with their own x-axes because click rates are roughly ten times smaller than open rates. The chart shows open rates swinging from very low (Gmail) to very high (Apple iCloud), while click rates for the major providers stay much closer together.
+2. **Boxplots of clicks per clicker by provider, on a log scale.** Boxplots compare distributions across groups and show outliers directly, and the log scale keeps the extreme values (up to `r format(overall$max_total_clicks, big.mark = ",")` clicks) from flattening everything else. The "Other" group has many more extreme clickers than UK, which hints at automated link scanning.
+3. **Scatterplot of email-level open rate vs click rate with a regression line.** A scatterplot is the standard way to look at the relationship between two quantitative variables, and sizing points by recipients shows which emails carry the most weight. The upward trend suggests that opens, while noisy, still track real engagement across emails.
+
+# Hypotheses [4 points]
+
+> Describe at least four null hypotheses you wish to test (and four accompanying alternative hypotheses). Explain each hypothesis in detail and in terms of the variables identified above. [4 points]
+
+**Hypothesis 1: Provider and recorded opens**
+
+- **H~0~:** The proportion of delivered emails with a recorded open (`opened`) is the same for Apple iCloud and Gmail recipients ($p_{Apple} - p_{Gmail} = 0$).
+- **H~A~:** The proportions differ ($p_{Apple} - p_{Gmail} \neq 0$).
+
+Apple Mail Privacy Protection loads images, including the tracking pixel, on Apple's servers whether or not the person reads the email. Gmail recipients in this sample are a similar audience (mostly applicants and families using personal addresses). If the provider shapes opens, these two groups should differ sharply.
+
+**Hypothesis 2: Provider and clicks**
+
+- **H~0~:** The proportion of delivered emails with at least one click (`clicked`) is the same for Apple iCloud and Gmail recipients ($p_{Apple} - p_{Gmail} = 0$).
+- **H~A~:** The proportions differ ($p_{Apple} - p_{Gmail} \neq 0$).
+
+A click requires a person (or a scanner) to follow a link, which Apple's privacy feature does not do automatically. If clicks are a more consistent measure than opens, we would expect to *fail to reject* this null even though we reject H1.
+
+**Hypothesis 3: Machine clicking**
+
+- **H~0~:** Among recipients who clicked, the mean number of clicks (`total_clicks`) is the same for the "Other" domain group and UK recipients ($\mu_{Other} - \mu_{UK} = 0$).
+- **H~A~:** The means differ ($\mu_{Other} - \mu_{UK} \neq 0$).
+
+The "Other" group includes many organizational domains whose security gateways often "click" every link to check it. If scanners are active, clickers in this group should average more clicks than UK clickers.
+
+**Hypothesis 4: Do opens still mean something?**
+
+- **H~0~:** Among emails with 100+ delivered recipients, there is no linear relationship between an email's open rate and its click rate (population slope $\beta_1 = 0$).
+- **H~A~:** There is a linear relationship ($\beta_1 \neq 0$).
+
+Even if opens are distorted by provider, an email that interests people should get both more opens and more clicks. A non-zero slope would mean open rates still carry useful information when comparing emails.
+
+All tests use a significance level of $\alpha = 0.05$.
+
+# Data Analysis [4 points]
+
+> Throughout the semester, we've practiced using inferential statistics to determine: 1) differences in population proportions, 2) differences in population means, and 3) population regression slopes. Explain which of these three applications of inferential statistics is relevant to *each* of your hypotheses and why. [4 points]
+
+- **Hypothesis 1 → difference in population proportions.** `opened` is a yes/no (0/1) variable, so each provider group has a proportion of recipients with a recorded open. The question is whether two groups' proportions differ, so I use a two-sample test for a difference in proportions (`prop.test`) and its 95% confidence interval.
+- **Hypothesis 2 → difference in population proportions.** `clicked` is also yes/no, and again I compare two groups' proportions with the same method.
+- **Hypothesis 3 → difference in population means.** `total_clicks` among clickers is a count (a quantitative variable), so the comparison is between two group means. I use Welch's two-sample *t*-test, which does not assume equal variances. Because clicks are extremely skewed, I also run a **permutation test** (shuffling group labels 1,000 times) to check that the conclusion doesn't depend on the *t*-test's assumptions, plus a sensitivity check without extreme clickers.
+- **Hypothesis 4 → population regression slope.** Both open rate and click rate are quantitative, measured once per email, so I fit a simple linear regression of click rate on open rate and test whether the slope differs from zero.
+
+# Results and Discussion [12 points]
+
+> In the code chunk below, run all the code necessary to carry out the analyses described above. [4 points]
+
+```{r analysis}
+set.seed(661)
+
+# Two provider groups used in Hypotheses 1 and 2
+apple_gmail <- delivered |>
+  filter(domain_group %in% c("Apple iCloud", "Gmail")) |>
+  mutate(domain_group = factor(domain_group, levels = c("Apple iCloud", "Gmail")))
+
+# ---- Hypothesis 1: difference in proportions (opens) --------------------
+h1_counts <- apple_gmail |>
+  group_by(domain_group) |>
+  summarize(n = n(), opens = sum(opened), open_rate = mean(opened))
+h1_counts
+
+h1 <- prop.test(x = h1_counts$opens, n = h1_counts$n)
+h1
+
+# ---- Hypothesis 2: difference in proportions (clicks) -------------------
+h2_counts <- apple_gmail |>
+  group_by(domain_group) |>
+  summarize(n = n(), clicks = sum(clicked), click_rate = mean(clicked))
+h2_counts
+
+h2 <- prop.test(x = h2_counts$clicks, n = h2_counts$n)
+h2
+
+# ---- Hypothesis 3: difference in means (clicks per clicker) -------------
+clickers_ou <- delivered |>
+  filter(clicked == 1, domain_group %in% c("Other", "UK (uky.edu)")) |>
+  mutate(domain_group = factor(domain_group, levels = c("Other", "UK (uky.edu)")))
+
+h3_summary <- clickers_ou |>
+  group_by(domain_group) |>
+  summarize(clickers = n(),
+            mean_clicks   = mean(total_clicks),
+            sd_clicks     = sd(total_clicks),
+            median_clicks = median(total_clicks),
+            share_over_20 = mean(total_clicks > 20))
+h3_summary
+
+h3 <- t.test(total_clicks ~ domain_group, data = clickers_ou)
+h3
+
+# Permutation test: shuffle the group labels 1,000 times
+obs_diff <- diff(rev(tapply(clickers_ou$total_clicks, clickers_ou$domain_group, mean)))
+perm_diffs <- replicate(1000, {
+  shuffled <- sample(clickers_ou$domain_group)
+  mean(clickers_ou$total_clicks[shuffled == "Other"]) -
+    mean(clickers_ou$total_clicks[shuffled == "UK (uky.edu)"])
+})
+h3_perm_p <- mean(abs(perm_diffs) >= abs(obs_diff))
+c(observed_difference = unname(obs_diff), permutation_p_value = h3_perm_p)
+
+# Sensitivity check: drop extreme clickers (more than 20 clicks)
+h3_trim <- t.test(total_clicks ~ domain_group,
+                  data = filter(clickers_ou, total_clicks <= 20))
+h3_trim
+
+# ---- Hypothesis 4: regression slope (email level) -----------------------
+h4_model <- lm(click_rate ~ open_rate, data = emails)
+h4 <- tidy(h4_model, conf.int = TRUE)
+h4
+glance(h4_model) |> select(r.squared, nobs)
+```
+
+```{r perm-plot, fig.width = 8, fig.height = 4}
+# Null distribution from the permutation test, with the observed difference
+tibble(diff = perm_diffs) |>
+  ggplot(aes(x = diff)) +
+  geom_histogram(bins = 30, fill = "grey70", color = "white") +
+  geom_vline(xintercept = obs_diff, color = "firebrick", linewidth = 1) +
+  labs(title = "Hypothesis 3: permutation null distribution",
+       subtitle = "Grey: differences in mean clicks when group labels are shuffled; red: observed difference",
+       x = "Difference in mean clicks per clicker (Other − UK)", y = "Count") +
+  theme_minimal(base_size = 12) +
+  theme(plot.title = element_text(face = "bold"))
+```
+
+```{r results-helpers, include = FALSE}
+pct  <- function(x, acc = 0.1) scales::percent(x, accuracy = acc)
+pval <- function(p) if (p < 0.001) "< 0.001" else paste("=", format(round(p, 3), nsmall = 3))
+h4_slope <- h4 |> filter(term == "open_rate")
+```
+
+> Interpret the results of your analyses (that is, describe what the results mean for your data and your hypotheses). [4 points]
+
+**Hypothesis 1 (opens, Apple vs Gmail): reject the null.** Apple iCloud recipients had a recorded open rate of `r pct(h1_counts$open_rate[1])`, compared with `r pct(h1_counts$open_rate[2])` for Gmail. The difference of about `r round((h1_counts$open_rate[1] - h1_counts$open_rate[2]) * 100, 1)` percentage points is statistically significant (*p* `r pval(h1$p.value)`), with a 95% confidence interval of `r round(h1$conf.int[1] * 100, 1)` to `r round(h1$conf.int[2] * 100, 1)` points. With samples this large, almost any difference would be "significant," so the size matters more than the *p*-value. Here the size is enormous: Apple recipients are recorded as opening at more than twenty times the rate of Gmail recipients.
+
+**Hypothesis 2 (clicks, Apple vs Gmail): fail to reject the null.** The click rates were `r pct(h2_counts$click_rate[1], 0.01)` for Apple and `r pct(h2_counts$click_rate[2], 0.01)` for Gmail (*p* `r pval(h2$p.value)`). The 95% confidence interval for the difference, `r round(h2$conf.int[1] * 100, 2)` to `r round(h2$conf.int[2] * 100, 2)` points, includes zero and is very narrow. So the data are consistent with the two groups clicking at essentially the same rate.
+
+Taken together, H1 and H2 tell a clear story. Two similar audiences behave the same way where a human action is required (clicking) but look completely different on the metric a machine can trigger (opening). That pattern is what we would expect if Apple Mail Privacy Protection is inflating Apple opens, and possibly if Gmail is under-recording opens (for example through clipping or Promotions-tab placement). It strongly suggests that **open rate differences between providers mostly reflect technology, not people.**
+
+**Hypothesis 3 (clicks per clicker, Other vs UK): reject the null.** Clickers in the "Other" group averaged `r round(h3_summary$mean_clicks[1], 2)` clicks, compared with `r round(h3_summary$mean_clicks[2], 2)` for UK clickers (Welch *t*-test *p* `r pval(h3$p.value)`; 95% CI for the difference `r round(h3$conf.int[1], 2)` to `r round(h3$conf.int[2], 2)` clicks). The permutation test agreed: `r sum(abs(perm_diffs) >= abs(obs_diff))` of the 1,000 shuffled differences were as extreme as the observed one (estimated *p* `r if (h3_perm_p == 0) "< 0.001" else paste("=", h3_perm_p)`). The difference isn't driven only by the most extreme rows. Even after dropping clickers with more than 20 clicks, "Other" clickers still averaged more clicks (*p* `r pval(h3_trim$p.value)`). Also, `r pct(h3_summary$share_over_20[1])` of "Other" clickers had more than 20 clicks, compared with `r pct(h3_summary$share_over_20[2])` of UK clickers, and the exploration showed that `r pct(by_domain$clickers_no_open[by_domain$domain_group == "Other"], 1)` of "Other" clickers had no recorded open. Clicking without opening, many times, is the signature of automated link scanners rather than people.
+
+**Hypothesis 4 (open rate vs click rate across emails): reject the null.** The estimated slope is `r round(h4_slope$estimate, 3)` (95% CI `r round(h4_slope$conf.low, 3)` to `r round(h4_slope$conf.high, 3)`; *p* `r pval(h4_slope$p.value)`). Each additional 10 percentage points of open rate is associated with about `r round(h4_slope$estimate * 10, 1)` more points of click rate. Open rate explains about `r pct(glance(h4_model)$r.squared, 1)` of the variation in click rate across the `r nrow(emails)` emails. So, despite the distortions found in H1 and H3, **open rates are not meaningless**: emails that get more opens also tend to get more clicks. The relationship is real but far from perfect, which fits the idea that opens carry a human signal mixed with provider noise.
+
+> Please also discuss any practical implications of these results (that is, explain how people might wish to think or act differently based on these results). [2 points]
+
+- **Stop comparing open rates across audiences with different provider mixes.** An email sent mostly to Apple users will look "better" than one sent mostly to Gmail users even if people respond identically. Offices should compare open rates only for similar audiences, or report results by provider group.
+- **Use click rate as the main success measure across providers**, after filtering out likely machine clicks. H2 shows clicks are consistent across similar audiences where opens are not.
+- **Filter or flag machine activity before reporting.** H3 suggests that clicks from organizational domains include a lot of automated scanning. My team should ask whether Marketing Cloud can flag bot clicks or machine opens, and add click timestamps to the export so clicks within seconds of delivery can be removed.
+- **Keep open rate, but as a rough within-audience signal.** H4 shows it still carries information, so it remains useful for comparing similar sends to the same population (for example, two versions of the same newsletter).
+- **Write a shared definition of "open" and "click"** for campus email reporting. Many senders assume an open means a person read the email. It means only that an image loaded.
+
+> Describe any limitations of your data or your analyses. [2 points]
+
+- **One week of data.** Nearly all sends fall in a single week in September 2026, so results may not hold for other times of year or other kinds of campaigns.
+- **Provider is tangled up with audience.** UK addresses are mostly current students and staff, while Gmail and Apple addresses are more often applicants and families. I chose Apple vs Gmail for H1 and H2 because those audiences are similar, but I can't fully separate provider effects from audience effects without data on who each recipient is.
+- **The observations aren't fully independent.** The proportion and mean tests treat each recipient as independent, but recipients are clustered within emails, and some people received several emails. Because of this, the *p*-values are probably smaller than they should be. The very large effects in H1 and H3 are unlikely to disappear, but the exact *p*-values shouldn't be over-read.
+- **Statistical significance with huge samples.** With hundreds of thousands of rows, tiny differences can be "significant," so I focused on effect sizes and confidence intervals rather than *p*-values alone.
+- **The "Other" group is a mix.** It combines many organizational and personal domains. H3 shows heavier clicking there, but this export can't show *which* clicks came from scanners. That needs click timestamps or user-agent data.
+- **H4 is correlational and small.** It uses only `r nrow(emails)` emails, and a positive slope between open and click rates doesn't prove that opening causes clicking. Both could be driven by the audience or the email's topic.
+- **The metrics themselves are the problem being studied.** All of my variables come from the same tracking system I'm questioning. This is a reminder from this semester's readings: data are collected in a specific setting, by specific tools, and that setting shapes what they can tell us.
+
+# Submitting the Project
+
+After you've completed all parts of this assignment to your satisfaction, click on the `Knit` button in the toolbar at the top of this pane. When/if prompted, please indicate that you wish to knit to an HTML file. Knitting to PDF or Word are fancy tricks but take some more setting up, and that's beyond the scope of this class.
+
+After RStudio has finished knitting the file, it will bring it up in a special RStudio interface. **You should use this interface to review the document and make sure that everything appears as you want.** Then, however, you should navigate to the same folder where you have stored this `.Rmd` file, and you will find a `.html` file with the same name in that same folder. You can open that file to view this in your browser; more importantly, this is the file that you should submit to Canvas to complete this assignment.
+
+I cannot accept any submission of your work besides the knit `.html` file! If you are having trouble knitting, please get in touch with me instead of submitting the `.Rmd` file and hoping it will work instead. Likewise, please don't attempt to manually convert this `.Rmd` file into an `.html` file—that will not work either.
+
+Speaking of having your data, though, it would be nice to have access to all the work you've done in addition to the `.html` file. Please open GitHub desktop, navigate to your repository for this class, *commit* the changes that you've made in completing this project, and *push* those changes to GitHub. I will also ask you to do this if you need any help along the way.
